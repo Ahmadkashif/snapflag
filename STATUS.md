@@ -23,7 +23,7 @@ SnapFlag, first version. Checked December 31, 2026. Port 5230.
 
 From a clean copy on December 31, 2026:
 
-- Unit and API tests: 242 passed. Type check clean. `npm audit`: 0 known problems.
+- Unit and API tests: 246 passed on January 1, 2027. Type check clean. `npm audit`: 0 known problems.
 - Browser tests, laptop and 360 px phone: 20 passed.
 - `docker compose up --build`: built, health check answered, home page served.
 - Lighthouse on the busy build machine. Performance over seven runs in a row: home page 86 to 96, middle value 90; pricing 82 to 98, middle value 96. Method page 91 in one run. On the final version it scored 94 and 96. The lowest of all sixteen home page runs that day was 72, while other work held the processor. Accessibility, best practices and search 100 on all three. The home page weighs 284 KB.
