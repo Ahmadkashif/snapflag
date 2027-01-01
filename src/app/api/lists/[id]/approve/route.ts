@@ -13,6 +13,6 @@ export const POST = api(({ ws, params }) => {
 export const DELETE = api(({ ws, params }) => {
   const list = ws.data.get<ItemList>("item_list", params.id, "That list");
   if (list.status !== "approved") throw new Oops(409, "This list is not approved.");
-  ws.data.update("item_list", list.id, { status: "checked", approved_by: null, approved_at: null });
+  ws.data.update("item_list", list.id, { status: "checked", approved_by: null, approved_at: null, approved_on: null });
   ws.record("list.reopened", list.name);
 }, { owner: true });

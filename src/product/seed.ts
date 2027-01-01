@@ -1,6 +1,7 @@
 import { record } from "../server/audit.ts";
 import { db } from "../server/db.ts";
 import { scoped, type Scoped } from "../server/scoped.ts";
+import { dayOf } from "../server/zone.ts";
 import { addList, approve, checkList, type ItemList, type ItemRow, type Store, tell } from "./lists.ts";
 import { earlierAnswers, earlierCsv, sampleCsv } from "./sample.ts";
 
@@ -27,7 +28,7 @@ export async function seedSample({ id }: { id: string; data: Scoped }) {
   });
   db().prepare("update remembered set created_at = ?, updated_at = ? where workspace_id = ?").run(ago(31, 9), ago(31, 13), id);
   const { changes } = approve(ws, ws.data.get<ItemList>("item_list", earlier.id));
-  ws.data.update("item_list", earlier.id, { approved_at: ago(31, 20), loaded_by: "Sample till dealer", loaded_at: ago(30) });
+  ws.data.update("item_list", earlier.id, { approved_at: ago(31, 20), approved_on: dayOf(ws, ago(31, 20)), loaded_by: "Sample till dealer", loaded_at: ago(30), loaded_on: dayOf(ws, ago(30)) });
   db().prepare("update change set approved_at = ? where workspace_id = ? and list_id = ?").run(ago(31, 20), id, earlier.id);
   say(ago(31, 20), "list.approved", `${changes} changes in ${earlier.name}`); say(ago(30), "list.loaded", earlier.name, "Sample till dealer");
 

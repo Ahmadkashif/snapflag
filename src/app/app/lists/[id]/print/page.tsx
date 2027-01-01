@@ -17,7 +17,7 @@ export default async function Page({ params }: PageProps<"/app/lists/[id]/print"
     <>
       <p className="crumb screen-only"><Link href={`/app/lists/${id}`}>Back to the list</Link></p>
       <h1>SNAP flags to change at {store.name}</h1>
-      <p>{stateName(store.place)}. {rows.length.toLocaleString("en-US")} {rows.length === 1 ? "item" : "items"} from {list.name}, approved by {list.approved_by} on {day(list.approved_at!)}. Tick each one after you key it in.</p>
+      <p>{stateName(store.place)}. {rows.length.toLocaleString("en-US")} {rows.length === 1 ? "item" : "items"} from {list.name}, approved by {list.approved_by} on {day(list.approved_on!)}. Tick each one after you key it in.</p>
       <PrintButton />
       <Changes rows={rows} ticks />
     </>

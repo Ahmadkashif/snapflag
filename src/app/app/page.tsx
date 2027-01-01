@@ -8,6 +8,7 @@ import { pageWorkspace } from "@/server/page";
 import { stateName } from "@/ui/states";
 import { StateSelect } from "@/ui/state-select";
 import { day } from "@/ui/verdict";
+import { dayOf } from "@/server/zone";
 
 export const metadata: Metadata = { title: "Your lists" };
 const Place = ({ id, value }: { id: string; value?: string }) => (
@@ -39,8 +40,8 @@ export default async function Page() {
                 return (
                   <li key={l.id}>
                     <Link href={`/app/lists/${l.id}`}><b>{l.name}</b></Link>
-                    <span>{l.item_count.toLocaleString("en-US")} items, added {day(l.created_at)}{l.created_by && ` by ${l.created_by}`}</span>
-                    <span>{l.status === "mapping" ? "Next: confirm the columns" : l.status === "approved" ? `Approved by ${l.approved_by}, ${day(l.approved_at!)}${l.loaded_at ? `. In the till since ${day(l.loaded_at)}` : ""}` : t && `${t.refused + t.passing + t.unset - t.skipped} to change, ${t.look} need a look`}</span>
+                    <span>{l.item_count.toLocaleString("en-US")} items, added {day(dayOf(ws, l.created_at))}{l.created_by && ` by ${l.created_by}`}</span>
+                    <span>{l.status === "mapping" ? "Next: confirm the columns" : l.status === "approved" ? `Approved by ${l.approved_by}, ${day(l.approved_on!)}${l.loaded_at ? `. In the till since ${day(l.loaded_on!)}` : ""}` : t && `${t.refused + t.passing + t.unset - t.skipped} to change, ${t.look} need a look`}</span>
                   </li>
                 );
               })}</ul>

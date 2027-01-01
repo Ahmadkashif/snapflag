@@ -6,6 +6,9 @@ import { env } from "@/server/env";
 import { pageWorkspace } from "@/server/page";
 import { standing, usage } from "@/server/plans";
 import { workspacesOf } from "@/server/workspace";
+import { dayOf } from "@/server/zone";
+import { day } from "@/ui/verdict";
+import { Zone } from "./zone";
 
 export const metadata: Metadata = { title: "Workspace" };
 
@@ -19,7 +22,7 @@ export default async function Page() {
   const waiting = db().prepare("select id, email, role from invitation where organizationId = ? and status = 'pending' and expiresAt > ? order by createdAt").all(ws.id, new Date().toISOString()) as Invitation[];
   const s = standing(ws.id);
   const others = workspacesOf(ws.userId).filter((w) => w.id !== ws.id);
-  if (ws.sample) return <><h1>Workspace</h1><p>This is a sample workspace. Create an account to invite people and choose a plan.</p></>;
+  if (ws.sample) return <><h1>Workspace</h1><p>This is a sample workspace. Create an account to invite people and choose a plan.</p><Zone ws={ws} /></>;
   return (
     <>
       <h1>Workspace</h1>
@@ -43,9 +46,11 @@ export default async function Page() {
         {owner && <InviteForm />}
       </section>
 
+      <Zone ws={ws} />
+
       <section aria-labelledby="plan">
         <h2 id="plan">Plan</h2>
-        <p>{s.plan.name}{s.state === "trial" && s.billing && ` until ${s.trialEndsAt.slice(0, 10)}`}{s.state === "ended" && ", ended"}</p>
+        <p>{s.plan.name}{s.state === "trial" && s.billing && ` until ${day(dayOf(ws, s.trialEndsAt))}`}{s.state === "ended" && ", ended"}</p>
         <ul>{usage(ws.id).map((u) => <li key={u.name}>{({ storageMb: "Stored lists, MB", stores: "Shops", members: "People" })[u.name] ?? u.name}: {Math.ceil(u.used)} of {u.max}</li>)}</ul>
         {!s.billing && <p>Payments are not switched on yet. The free trial goes on until they are.</p>}
         {owner && s.billing && (s.state === "paid"
