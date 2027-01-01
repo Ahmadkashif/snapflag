@@ -27,7 +27,7 @@ From a clean copy on January 1, 2027:
 - Unit and API tests: 264 passed. Type check clean. `npm audit`: 0 known problems.
 - Browser tests, laptop and 360 px phone: 20 passed.
 - `docker compose up --build`: built, health check answered, home page served.
-- Lighthouse on January 1, one run of each page while other work ran. Performance on a phone: home 96, method 87, the other pages 97 to 100; on a laptop 100 on all. Accessibility 100 on all.
+- Lighthouse on January 1, one run of each page while other work ran. Performance on a phone: home 96, method 87 and then 99, 98, 100 and 97 in four more runs, the other pages 97 to 100; on a laptop 100 on all. Accessibility 100 on all.
 - Lighthouse on December 31, on the same busy machine. Performance over seven runs in a row: home page 86 to 96, middle value 90; pricing 82 to 98, middle value 96. Method page 91 in one run. On the final version it scored 94 and 96. The lowest of all sixteen home page runs that day was 72, while other work held the processor. Accessibility, best practices and search 100 on all three. The home page weighs 277 KB on a phone.
 - Engine numbers: `eval/RESULTS.md`. Both halves were run again after the last change to the engine, with the same results.
 - Every state and place a visitor can pick is tested with ordinary food, drinks and candy (`tests/unit/places.test.ts`). Writing those tests found two faults, both fixed: 34 places with only the federal rule sent nearly all food to "needs a look", and Montana asked about caffeine for plain milk, water, juice and diet soda.
