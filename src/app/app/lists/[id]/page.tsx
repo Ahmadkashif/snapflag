@@ -5,7 +5,7 @@ import { Do, ShareLink } from "@/client/account-forms";
 import { AnswerForm, ColumnsForm, Correct, Keep } from "@/client/shop";
 import { sourceOf, type Verdict } from "@/engine/judge";
 import { type Bucket, buckets } from "@/engine/report";
-import { changesOf, findItems, type ItemList, type ItemRow, listTotals, openGroups, openList, type Store } from "@/product/lists";
+import { approvalsOf, changesOf, findItems, keptFrom, type ItemList, type ItemRow, listTotals, openGroups, openList, type Store } from "@/product/lists";
 import { pageWorkspace } from "@/server/page";
 import { getShare } from "@/server/share";
 import { stateName } from "@/ui/states";
@@ -23,7 +23,8 @@ export default async function Page({ params, searchParams }: PageProps<"/app/lis
   const ws = await pageWorkspace(), list = ws.data.find<ItemList>("item_list", id);
   if (!list) notFound();
   const store = ws.data.get<Store>("store", list.store_id), columns = JSON.parse(list.columns) as Record<string, number | undefined>;
-  const remove = <Do path={`/api/lists/${id}`} method="DELETE" confirm={`Delete ${list.name} and its record?`} then="/app">Delete list</Do>;
+  const kept = keptFrom(ws, list);
+  const remove = kept ? <span>{kept}</span> : <Do path={`/api/lists/${id}`} method="DELETE" confirm={list.kept_at ? `Delete ${list.name}, its record and the file of every approval?` : `Delete ${list.name}?`} then="/app">Delete list</Do>;
 
   if (list.status === "mapping" || (text("columns") && list.status === "checked")) {
     const file = openList(ws, list);
@@ -49,7 +50,7 @@ export default async function Page({ params, searchParams }: PageProps<"/app/lis
   const grouped = show === "look" && !q && !approved ? openGroups(ws, id) : undefined;
   const link = (next: Record<string, string>) => `/app/lists/${id}?${new URLSearchParams(Object.entries({ show, q, ...next }).filter(([, v]) => v))}`;
   const tabs = [...(["refused", "passing", "look", "unset", "fine"] as Bucket[]).filter((b) => b !== "unset" || t.unset).map((b) => ({ id: b as string, name: buckets[b].name, n: t[b] })), ...(t.fresh ? [{ id: "fresh", name: "New since last list", n: t.fresh }] : []), { id: "all", name: "All items", n: t.all }];
-  const changes = approved ? changesOf(ws.id, list) : [];
+  const changes = approved ? changesOf(ws.id, list) : [], earlier = approvalsOf(ws, id).filter((a) => !approved || a.round !== list.round);
   return (
     <>
       <p className="crumb"><Link href="/app">Your lists</Link></p>
@@ -66,7 +67,7 @@ export default async function Page({ params, searchParams }: PageProps<"/app/lis
           <h3>Send it to your till dealer</h3>
           <p>Anyone with this link can see these changes and download the file. Nothing else.</p>
           <div className="quiet-row"><ShareLink kind="item_list" id={id} link={getShare(ws, "item_list", id)} /></div>
-          {ws.role === "owner" && <><h3>Change something</h3><div className="quiet-row"><Do path={`/api/lists/${id}/approve`} method="DELETE" confirm="Reopen this list? The record of this approval stays.">Reopen list</Do></div></>}
+          {ws.role === "owner" && <><h3>Change something</h3><div className="quiet-row"><Do path={`/api/lists/${id}/approve`} method="DELETE" confirm="Reopen this list? The record and the file of this approval stay.">Reopen list</Do></div></>}
         </section>
       ) : (
         <section className="act" aria-labelledby="todo">
@@ -78,6 +79,14 @@ export default async function Page({ params, searchParams }: PageProps<"/app/lis
             : <p>An owner has to approve the changes before the fixed file can be downloaded.</p>)}
         </section>
       )}
+
+      {earlier.length > 0 && <section aria-labelledby="earlier">
+        <h2 id="earlier">Earlier approvals</h2>
+        <ul className="log">{earlier.map((a) => (
+          <li key={a.round}>Approval {a.round}: {count(a.changes)} {a.changes === 1 ? "change" : "changes"}, approved by {a.by} on {day(a.on)}. {a.file ? <a href={`/api/lists/${id}/file?approval=${a.round}`} download>Download the file of approval {a.round}</a> : "No copy of this file was kept. Its changes are in the record."}</li>
+        ))}</ul>
+        {!approved && <p><a href={`/api/lists/${id}/record`} download>Download the record</a></p>}
+      </section>}
 
       <nav className="tabs" aria-label="Groups of items">{tabs.map((b) => <Link key={b.id} href={link({ show: b.id, q: "", page: "" })} aria-current={show === b.id ? "page" : undefined}>{b.name} <b>{count(b.n)}</b></Link>)}</nav>
       <form className="search" action={`/app/lists/${id}`} method="get" role="search">

@@ -18,15 +18,17 @@ SnapFlag, first version. Checked December 31, 2026. Port 5230.
 | 10 | Sales shown only from the shop's own numbers, with how it is worked out | Met | Unit test, list screen |
 | 11 | No shop sees another's data. Sample needs no account and is marked | Met | `tests/api/isolation.test.ts` calls every route as another shop. Browser test |
 | 12 | The journey at 360 px and on a laptop, no serious axe findings | Met | 20 browser runs. axe on every page. Not tried with a screen reader |
+| 13 | Only an owner deletes an approved list, and the file of every approval is kept | Met | `tests/api/kept.test.ts`, browser test |
 
 ## Measured
 
-From a clean copy on December 31, 2026:
+From a clean copy on January 1, 2027:
 
-- Unit and API tests: 256 passed on January 1, 2027, with each workspace on its own time zone. Type check clean. `npm audit`: 0 known problems.
+- Unit and API tests: 264 passed. Type check clean. `npm audit`: 0 known problems.
 - Browser tests, laptop and 360 px phone: 20 passed.
 - `docker compose up --build`: built, health check answered, home page served.
-- Lighthouse on the busy build machine. Performance over seven runs in a row: home page 86 to 96, middle value 90; pricing 82 to 98, middle value 96. Method page 91 in one run. On the final version it scored 94 and 96. The lowest of all sixteen home page runs that day was 72, while other work held the processor. Accessibility, best practices and search 100 on all three. The home page weighs 284 KB.
+- Lighthouse on January 1, one run of each page while other work ran. Performance on a phone: home 96, method 87, the other pages 97 to 100; on a laptop 100 on all. Accessibility 100 on all.
+- Lighthouse on December 31, on the same busy machine. Performance over seven runs in a row: home page 86 to 96, middle value 90; pricing 82 to 98, middle value 96. Method page 91 in one run. On the final version it scored 94 and 96. The lowest of all sixteen home page runs that day was 72, while other work held the processor. Accessibility, best practices and search 100 on all three. The home page weighs 277 KB on a phone.
 - Engine numbers: `eval/RESULTS.md`. Both halves were run again after the last change to the engine, with the same results.
 - Every state and place a visitor can pick is tested with ordinary food, drinks and candy (`tests/unit/places.test.ts`). Writing those tests found two faults, both fixed: 34 places with only the federal rule sent nearly all food to "needs a look", and Montana asked about caffeine for plain milk, water, juice and diet soda.
 - The app sends no usage data to the makers of its web framework or payment library (`tests/api/usage-data.test.ts`).
@@ -38,6 +40,7 @@ From a clean copy on December 31, 2026:
 - **Till formats.** Files were made by us, one in the layout a till maker publishes. We claim no till by name.
 - **Rules change.** Read on the dates shown beside each rule. Someone must reread them every month.
 - About 200 rows of Oklahoma's list were seen before it was split, so a few test rows may not be fully unseen.
+- The kept files count toward the storage of the plan. An approval from before this version whose list was reopened then has no copy of its file, only its changes in the record.
 - Real payments and real email have not been tried. Both are off until the owner adds keys.
 
 ## Needed from the owner

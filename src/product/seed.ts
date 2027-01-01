@@ -27,8 +27,9 @@ export async function seedSample({ id }: { id: string; data: Scoped }) {
     say(ago(31, 9 + 2 * i), "items.answered", `1 in ${earlier.name}`);
   });
   db().prepare("update remembered set created_at = ?, updated_at = ? where workspace_id = ?").run(ago(31, 9), ago(31, 13), id);
-  const { changes } = approve(ws, ws.data.get<ItemList>("item_list", earlier.id));
+  const { changes } = await approve(ws, ws.data.get<ItemList>("item_list", earlier.id));
   ws.data.update("item_list", earlier.id, { approved_at: ago(31, 20), approved_on: dayOf(ws, ago(31, 20)), loaded_by: "Sample till dealer", loaded_at: ago(30), loaded_on: dayOf(ws, ago(30)) });
+  db().prepare("update approved_file set approved_on = ? where workspace_id = ? and list_id = ?").run(dayOf(ws, ago(31, 20)), id, earlier.id);
   db().prepare("update change set approved_at = ? where workspace_id = ? and list_id = ?").run(ago(31, 20), id, earlier.id);
   say(ago(31, 20), "list.approved", `${changes} changes in ${earlier.name}`); say(ago(30), "list.loaded", earlier.name, "Sample till dealer");
 
