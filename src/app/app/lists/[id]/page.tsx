@@ -10,6 +10,7 @@ import { pageWorkspace } from "@/server/page";
 import { getShare } from "@/server/share";
 import { stateName } from "@/ui/states";
 import { Badge, day, Why, Words } from "@/ui/verdict";
+import { dayOf } from "@/server/zone";
 
 export const metadata: Metadata = { title: "Item list" };
 const count = (n: number) => n.toLocaleString("en-US");
@@ -53,12 +54,12 @@ export default async function Page({ params, searchParams }: PageProps<"/app/lis
     <>
       <p className="crumb"><Link href="/app">Your lists</Link></p>
       <h1>{list.name}</h1>
-      <p>{store.name}, {stateName(store.place)}. {items(t.all)}, added {day(list.created_at)}.</p>
+      <p>{store.name}, {stateName(store.place)}. {items(t.all)}, added {day(dayOf(ws, list.created_at))}.</p>
 
       {approved ? (
         <section className="act" aria-labelledby="done">
           <h2 id="done">{count(changes.length)} {changes.length === 1 ? "change" : "changes"} approved</h2>
-          <p>{list.approved_by} approved on {day(list.approved_at!)}. {list.loaded_at ? `${list.loaded_by} loaded it into the till on ${day(list.loaded_at)}.` : "Load the file into your till, then scan a few changed items with SNAP to check."}</p>
+          <p>{list.approved_by} approved on {day(list.approved_on!)}. {list.loaded_at ? `${list.loaded_by} loaded it into the till on ${day(list.loaded_on!)}.` : "Load the file into your till, then scan a few changed items with SNAP to check."}</p>
           {t.look > 0 && <p>{items(t.look)} still {t.look === 1 ? "needs" : "need"} a look and {t.look === 1 ? "keeps its" : "keep their"} old flag in this file. Reopen the list to answer.</p>}
           {t.locked > 0 && <p>{items(t.locked)} can&apos;t be changed in the file{list.locked_why && `: ${list.locked_why}`} Key those in from the printed list.</p>}
           <p className="row"><a className="button" href={`/api/lists/${id}/file`} download>Download the fixed file</a> <Link className="button quiet" href={`/app/lists/${id}/print`}>Printed list</Link> <a className="button quiet" href={`/api/lists/${id}/record`} download>Download the record</a></p>

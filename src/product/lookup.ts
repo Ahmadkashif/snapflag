@@ -8,7 +8,7 @@ export const Ask = z.object({ store: z.string().max(64), q: z.string().trim().mi
 
 /** One item at the counter: a barcode or a name. Uses the shop's own list and earlier answers. */
 export function look(ws: Pick<Shop, "id" | "data">, { store: id, q }: z.infer<typeof Ask>) {
-  const store = ws.data.get<Store>("store", id, "That shop"), place = rulesFor(store.place);
+  const store = ws.data.get<Store>("store", id, "That shop"), place = rulesFor(ws, store.place);
   const digits = /^[\d\s-]{4,}$/.test(q) ? q.replace(/\D/g, "") : "";
   const { code } = digits ? keyOf(digits, "", "full") : {};
   const own = digits ? db().prepare(`select i.name, i.department, i.barcode, i.key, i.code from item i join item_list l on l.id = i.list_id

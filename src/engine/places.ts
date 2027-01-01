@@ -222,8 +222,10 @@ export const federalOnly: Record<string, string> = {
 export type StateAnswer = { ok: true; place: Place; until?: string } | { ok: false; name: string; why: string };
 /** A state without limits of its own. The judge puts every item to the federal limits first, so none are listed here: listing them again would read as the state's own. */
 const plain = (id: string, name: string): Place => ({ ...federal, id, name, limits: [] });
-/** The rules for a state on a day, or a polite no. */
-export function placeFor(code: string, today = new Date().toISOString().slice(0, 10)): StateAnswer {
+/** Our public pages have no workspace, so they use the day in New York. */
+const publicDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+/** The rules for a state on a day, or a polite no. For a shop, give the day in its own time zone. */
+export function placeFor(code: string, today = publicDay()): StateAnswer {
   const own = covered.find((p) => p.id === code);
   if (own) return { ok: true, place: own };
   if (notCovered[code]) return { ok: false, ...notCovered[code] };

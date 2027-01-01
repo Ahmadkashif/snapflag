@@ -5,6 +5,7 @@ import type { Remembered } from "@/product/lists";
 import { pageWorkspace } from "@/server/page";
 import { stateName } from "@/ui/states";
 import { day } from "@/ui/verdict";
+import { dayOf } from "@/server/zone";
 export const metadata: Metadata = { title: "Answers" };
 const value = (v: unknown, unit = "") => (v === true ? "yes" : v === false ? "no" : `${v} ${unit}`.trim());
 export default async function Page() {
@@ -18,7 +19,7 @@ export default async function Page() {
         <li key={r.id}>
           <b className="tag-name">{r.name}</b>
           <span>{[r.kind && isKind(r.kind) && kinds[r.kind].name, r.allowed !== null && (r.allowed ? "Allowed, your decision" : "Not allowed, your decision"), ...Object.entries(JSON.parse(r.facts)).map(([k, v]) => { const x = questions[k as FactKey]; return x && `${x.ask} ${value(v, x.number)}`; })].filter(Boolean).join(". ")}</span>
-          <span>{r.user_name}, {day(r.updated_at)}, {stateName(r.place)}</span>
+          <span>{r.user_name}, {day(dayOf(ws, r.updated_at))}, {stateName(r.place)}</span>
           <Do path={`/api/answers/${r.id}`} method="DELETE" confirm={`Forget the answer for ${r.name}?`}>Forget</Do>
         </li>
       ))}</ul>

@@ -16,12 +16,13 @@ import { notFound, Oops } from "../server/errors.ts";
 import { deleteFile, readFile, saveFile } from "../server/files.ts";
 import { findLabel, findListed, sources } from "../server/reference.ts";
 import type { Scoped } from "../server/scoped.ts";
+import { today } from "../server/zone.ts";
 
 export type Store = { id: string; name: string; place: string; created_at: string };
 export type ItemList = {
   id: string; workspace_id: string; store_id: string; file_id: string | null; name: string; format: Opened["format"]; encoding: Encoding; columns: string; yes_word: string; no_word: string;
   style: "full" | "no check digit"; status: "mapping" | "checked" | "approved"; item_count: number; locked_why: string | null; round: number;
-  approved_by: string | null; approved_at: string | null; loaded_by: string | null; loaded_at: string | null; created_by: string | null; created_at: string;
+  approved_by: string | null; approved_at: string | null; approved_on: string | null; loaded_by: string | null; loaded_at: string | null; loaded_on: string | null; created_by: string | null; created_at: string;
 };
 export type ItemRow = {
   id: string; list_id: string; row: number; key: string; barcode: string; code: string | null; name: string; department: string; flag_raw: string; flag: number | null; sold: number | null;
@@ -51,9 +52,9 @@ export const Telling = z.object({
 export const Told = z.intersection(z.object({ items: z.array(z.string().max(64)).max(2000).optional(), group: z.string().max(300).optional() }), Telling);
 export const Choice = z.object({ items: z.array(z.string().max(64)).min(1).max(2000), skip: z.boolean() });
 
-/** The rules for a shop's state, or a clear no. */
-export function rulesFor(code: string): Place {
-  const p = placeFor(code);
+/** The rules for a shop's state today, or a clear no. */
+export function rulesFor(ws: { id: string }, code: string): Place {
+  const p = placeFor(code, today(ws));
   if (!p.ok) throw new Oops(400, `We don't cover ${p.name} yet: ${p.why}`, "not_covered");
   return p.place;
 }
@@ -115,7 +116,7 @@ export function checkList(ws: Shop, list: ItemList, map: z.infer<typeof Mapping>
   if (used.some((i) => i >= file.header.length)) throw new Oops(400, "That column is not in the file.");
   if (new Set(used).size !== used.length) throw new Oops(400, "Each column can only be used once.");
   if (map.yes.trim() === map.no.trim()) throw new Oops(400, "The words for yes and no must be different.");
-  const store = ws.data.get<Store>("store", list.store_id, "That shop"), place = rulesFor(store.place);
+  const store = ws.data.get<Store>("store", list.store_id, "That shop"), place = rulesFor(ws, store.place);
   const style = listStyle(c.barcode === undefined ? [] : file.rows.map((r) => r[c.barcode!]));
   const locked = c.flag === undefined ? undefined : file.locked(c.flag);
   const told = rememberedFor(ws.id, store.place), loaded = hasList(place);
@@ -180,7 +181,7 @@ export function tell(ws: Shop, list: ItemList, told: z.infer<typeof Told>): { an
     ? db().prepare("select * from item where workspace_id = ? and list_id = ? and grp = ? and bucket = 'look'").all(ws.id, list.id, told.group)
     : db().prepare("select * from item where workspace_id = ? and list_id = ? and id in (select value from json_each(?))").all(ws.id, list.id, JSON.stringify(told.items ?? []))) as ItemRow[];
   if (!items.length) throw notFound("That item");
-  const place = rulesFor(ws.data.get<Store>("store", list.store_id).place);
+  const place = rulesFor(ws, ws.data.get<Store>("store", list.store_id).place);
   db().transaction(() => { remember(ws, place, items, told); recheck(ws, place, [...new Set(items.map((i) => i.key))]); })();
   return { answered: items.length };
 }
@@ -222,7 +223,7 @@ export function findItems(workspaceId: string, listId: string, { show = "", q = 
 /** Writes the approved changes down with the official words as they are today, then locks the list. */
 export function approve(ws: Shop, list: ItemList): { changes: number } {
   if (list.status !== "checked") throw new Oops(409, list.status === "approved" ? "This list is already approved." : "Check the columns first.");
-  const place = rulesFor(ws.data.get<Store>("store", list.store_id).place), told = rememberedFor(ws.id, place.id);
+  const place = rulesFor(ws, ws.data.get<Store>("store", list.store_id).place), told = rememberedFor(ws.id, place.id);
   const rows = db().prepare("select * from item where workspace_id = ? and list_id = ? and bucket in ('refused', 'passing', 'unset') and skip = 0 order by row").all(ws.id, list.id) as ItemRow[];
   if (!rows.length) throw new Oops(409, "There is nothing to change in this list.");
   const at = new Date().toISOString(), round = list.round + 1;
@@ -234,7 +235,7 @@ export function approve(ws: Shop, list: ItemList): { changes: number } {
       put.run(randomUUID(), ws.id, list.id, round, i.row, i.barcode, i.name, i.flag_raw, newFlag(i.flag === null ? undefined : !!i.flag, i.answer) ? list.yes_word : list.no_word,
         v.why, s.words, s.title, s.url, s.read, person ? person.user_name : "SnapFlag, from the rule", ws.userName, at);
     }
-    ws.data.update("item_list", list.id, { status: "approved", round, approved_by: ws.userName, approved_at: at, loaded_by: null, loaded_at: null });
+    ws.data.update("item_list", list.id, { status: "approved", round, approved_by: ws.userName, approved_at: at, approved_on: today(ws), loaded_by: null, loaded_at: null, loaded_on: null });
   })();
   return { changes: rows.length };
 }
