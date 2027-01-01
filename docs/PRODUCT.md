@@ -43,6 +43,7 @@ Small shops whose list comes out of an ordinary till, with short names like `HRS
 10. "Sales refused" is shown only from the shop's own sales numbers, and the page says how it is worked out.
 11. One shop never sees another's data. The sample needs no account and is marked as a sample.
 12. The whole journey works at 360 px and on a laptop, by keyboard, with no serious axe findings.
+13. Once a list was approved, only an owner can delete it. The file of every approval is kept as it was that day.
 
 ## Not in version one
 - Loading the file into the till for the shop. We don't have access to the tills.

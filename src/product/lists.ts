@@ -16,13 +16,13 @@ import { notFound, Oops } from "../server/errors.ts";
 import { deleteFile, readFile, saveFile } from "../server/files.ts";
 import { findLabel, findListed, sources } from "../server/reference.ts";
 import type { Scoped } from "../server/scoped.ts";
-import { today } from "../server/zone.ts";
+import { dayOf, today } from "../server/zone.ts";
 
 export type Store = { id: string; name: string; place: string; created_at: string };
 export type ItemList = {
   id: string; workspace_id: string; store_id: string; file_id: string | null; name: string; format: Opened["format"]; encoding: Encoding; columns: string; yes_word: string; no_word: string;
   style: "full" | "no check digit"; status: "mapping" | "checked" | "approved"; item_count: number; locked_why: string | null; round: number;
-  approved_by: string | null; approved_at: string | null; approved_on: string | null; loaded_by: string | null; loaded_at: string | null; loaded_on: string | null; created_by: string | null; created_at: string;
+  approved_by: string | null; approved_at: string | null; approved_on: string | null; loaded_by: string | null; loaded_at: string | null; loaded_on: string | null; created_by: string | null; created_at: string; kept_at: string | null;
 };
 export type ItemRow = {
   id: string; list_id: string; row: number; key: string; barcode: string; code: string | null; name: string; department: string; flag_raw: string; flag: number | null; sold: number | null;
@@ -34,6 +34,7 @@ export type Change = { id: string; list_id: string; round: number; row: number; 
 export type Shop = { id: string; userId: string | null; userName: string; data: Scoped };
 
 export const MAX_ROWS = 60_000;
+const LIST_TYPES = ["text/csv", "text/plain", "application/xml", "text/xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"];
 
 const Place = z.string().regex(/^[A-Z]{2}$/, "Choose a state");
 export const NewStore = z.object({ name: z.string().trim().min(1, "Give the shop a name").max(100), place: Place });
@@ -88,7 +89,7 @@ export async function addList(ws: Shop, store: Store, given: { name: string; byt
   // Text is stored as UTF-8. The original encoding is remembered and put back in the file we return.
   const text = opened.format !== "xlsx";
   const bytes = text && opened.encoding !== "utf-8" ? encode(decode(given.bytes).text, "utf-8") : given.bytes;
-  const file = await saveFile(ws.id, ws.userId, { name: given.name, bytes }, ["text/csv", "text/plain", "application/xml", "text/xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]);
+  const file = await saveFile(ws.id, ws.userId, { name: given.name, bytes }, LIST_TYPES);
   const columns = guessColumns(opened.header, opened.rows);
   const words = flagWords(columns.flag === undefined ? [] : opened.rows.map((r) => r[columns.flag!] ?? ""));
   return ws.data.insert<ItemList>("item_list", {
@@ -220,53 +221,115 @@ export function findItems(workspaceId: string, listId: string, { show = "", q = 
   };
 }
 
-/** Writes the approved changes down with the official words as they are today, then locks the list. */
-export function approve(ws: Shop, list: ItemList): { changes: number } {
+type Ready = { rows: ItemRow[]; told: Map<string, Remembered> };
+function readyToApprove(ws: Shop, list: ItemList): Ready {
   if (list.status !== "checked") throw new Oops(409, list.status === "approved" ? "This list is already approved." : "Check the columns first.");
-  const place = rulesFor(ws, ws.data.get<Store>("store", list.store_id).place), told = rememberedFor(ws.id, place.id);
+  const place = rulesFor(ws, ws.data.get<Store>("store", list.store_id).place);
   const rows = db().prepare("select * from item where workspace_id = ? and list_id = ? and bucket in ('refused', 'passing', 'unset') and skip = 0 order by row").all(ws.id, list.id) as ItemRow[];
   if (!rows.length) throw new Oops(409, "There is nothing to change in this list.");
-  const at = new Date().toISOString(), round = list.round + 1;
-  const put = db().prepare(`insert into change (id, workspace_id, list_id, round, row, barcode, name, before, after, why, words, title, url, read_on, decided_by, approved_by, approved_at)
-    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  db().transaction(() => {
-    for (const i of rows) {
-      const v = JSON.parse(i.verdict) as Verdict, s = sourceOf(v.ref), person = told.get(i.key);
-      put.run(randomUUID(), ws.id, list.id, round, i.row, i.barcode, i.name, i.flag_raw, newFlag(i.flag === null ? undefined : !!i.flag, i.answer) ? list.yes_word : list.no_word,
-        v.why, s.words, s.title, s.url, s.read, person ? person.user_name : "SnapFlag, from the rule", ws.userName, at);
-    }
-    ws.data.update("item_list", list.id, { status: "approved", round, approved_by: ws.userName, approved_at: at, approved_on: today(ws), loaded_by: null, loaded_at: null, loaded_on: null });
-  })();
+  return { rows, told: rememberedFor(ws.id, place.id) };
+}
+const wordFor = (list: ItemList, i: ItemRow) => (newFlag(i.flag === null ? undefined : !!i.flag, i.answer) ? list.yes_word : list.no_word);
+
+/** Keeps the finished file, then writes the approved changes down with the official words as they are today, and locks the list. */
+export async function approve(ws: Shop, list: ItemList): Promise<{ changes: number }> {
+  const { rows } = readyToApprove(ws, list), round = list.round + 1;
+  const made = buildFile(ws.id, list, rows.map((i) => ({ row: i.row, after: wordFor(list, i) })));
+  const kept = await storeFile(ws, made);
+  try {
+    const at = new Date().toISOString(), on = today(ws);
+    const put = db().prepare(`insert into change (id, workspace_id, list_id, round, row, barcode, name, before, after, why, words, title, url, read_on, decided_by, approved_by, approved_at)
+      values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    db().transaction(() => {
+      // A colleague may have answered something while the file was being stored.
+      const last = ws.data.get<ItemList>("item_list", list.id, "That list"), now = readyToApprove(ws, last);
+      if (JSON.stringify([last, now.rows]) !== JSON.stringify([list, rows])) throw new Oops(409, "The list changed just now. Look at it again, then approve.", "changed");
+      for (const i of rows) {
+        const v = JSON.parse(i.verdict) as Verdict, s = sourceOf(v.ref), person = now.told.get(i.key);
+        put.run(randomUUID(), ws.id, list.id, round, i.row, i.barcode, i.name, i.flag_raw, wordFor(list, i),
+          v.why, s.words, s.title, s.url, s.read, person ? person.user_name : "SnapFlag, from the rule", ws.userName, at);
+      }
+      ws.data.update("item_list", list.id, { status: "approved", round, approved_by: ws.userName, approved_at: at, approved_on: on, loaded_by: null, loaded_at: null, loaded_on: null });
+      ws.data.insert("approved_file", { list_id: list.id, round, file_id: kept, name: made.name, encoding: made.encoding, approved_on: on });
+    })();
+  } catch (e) { deleteFile(ws.id, kept); throw e; }
   return { changes: rows.length };
+}
+
+/** Opens an approved list for changes. The record and the file of the approval stay. */
+export async function reopen(ws: Shop, list: ItemList): Promise<void> {
+  if (list.status !== "approved") throw new Oops(409, "This list is not approved.");
+  // Lists approved before we kept the files get their copy now, while it can still be made.
+  const made = keptFile(ws.id, list.id, list.round) ? undefined : buildFile(ws.id, list, changesOf(ws.id, list));
+  const kept = made && await storeFile(ws, made);
+  try {
+    db().transaction(() => {
+      if (ws.data.get<ItemList>("item_list", list.id, "That list").status !== "approved") throw new Oops(409, "This list is not approved.");
+      if (made) ws.data.insert("approved_file", { list_id: list.id, round: list.round, file_id: kept, name: made.name, encoding: made.encoding, approved_on: list.approved_on });
+      ws.data.update("item_list", list.id, { status: "checked", approved_by: null, approved_at: null, approved_on: null });
+    })();
+  } catch (e) { if (kept) deleteFile(ws.id, kept); throw e; }
 }
 
 export const changesOf = (workspaceId: string, list: Pick<ItemList, "id" | "round">) =>
   db().prepare("select * from change where workspace_id = ? and list_id = ? and round = ? order by row").all(workspaceId, list.id, list.round) as Change[];
 
-/** The shop's own file with only the approved cells changed. Without a SNAP column, a new three-column file. */
-export function finishedFile(workspaceId: string, list: ItemList): { bytes: Uint8Array<ArrayBuffer>; name: string; type: string } {
-  if (list.status !== "approved") throw new Oops(409, "An owner has to approve the changes first.", "not_approved");
+type Made = { bytes: Uint8Array<ArrayBuffer>; name: string; encoding: Encoding };
+/** The shop's own file with only the approved cells changed. Without a SNAP column, a new three-column file. Text is still in UTF-8 here. */
+function buildFile(workspaceId: string, list: ItemList, changes: { row: number; after: string }[]): Made {
   const c = JSON.parse(list.columns) as Columns, base = list.name.replace(/\.[^.]{1,5}$/, "");
   if (c.flag === undefined) {
     const rows = db().prepare("select barcode, name, answer from item where workspace_id = ? and list_id = ? and answer <> 'look' and skip = 0 order by row").all(workspaceId, list.id) as ItemRow[];
     const lines = rows.map((r) => [r.barcode, r.name, r.answer === "allowed" ? list.yes_word : list.no_word].map((x) => csvCell(x, ",")).join(","));
-    return { bytes: encode(["barcode,name,SNAP", ...lines, ""].join("\r\n"), "utf-8"), name: `${base}-snap.csv`, type: "text/csv; charset=utf-8" };
+    return { bytes: encode(["barcode,name,SNAP", ...lines, ""].join("\r\n"), "utf-8"), name: `${base}-snap.csv`, encoding: "utf-8" };
   }
   const file = openList({ id: workspaceId }, list), locked = file.locked(c.flag)?.rows;
-  const out = file.write(c.flag, new Map(changesOf(workspaceId, list).filter((x) => !locked?.has(x.row)).map((x) => [x.row, x.after])));
-  const bytes = list.format !== "xlsx" && list.encoding !== "utf-8" ? encode(new TextDecoder("utf-8", { ignoreBOM: true }).decode(out), list.encoding) : out;
-  const [end, type] = { csv: [/\.(csv|txt|tsv)$/i.exec(list.name)?.[1] ?? "csv", "text/csv"], xlsx: ["xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"], xml: ["xml", "application/xml"] }[list.format];
-  return { bytes, name: `${base}-snap.${end}`, type };
+  const bytes = file.write(c.flag, new Map(changes.filter((x) => !locked?.has(x.row)).map((x) => [x.row, x.after])));
+  const end = { csv: /\.(csv|txt|tsv)$/i.exec(list.name)?.[1] ?? "csv", xlsx: "xlsx", xml: "xml" }[list.format];
+  return { bytes, name: `${base}-snap.${end}`, encoding: list.format === "xlsx" ? "utf-8" : list.encoding };
 }
+const storeFile = async (ws: Shop, made: Made) => (await saveFile(ws.id, ws.userId, made, LIST_TYPES)).id;
+const keptFile = (workspaceId: string, listId: string, round: number) =>
+  db().prepare("select file_id, name, encoding from approved_file where workspace_id = ? and list_id = ? and round = ?").get(workspaceId, listId, round) as { file_id: string; name: string; encoding: Encoding } | undefined;
+
+/** The file of the approval that counts now, or of an earlier one: the copy we kept that day. */
+export function finishedFile(workspaceId: string, list: ItemList, round?: number): { bytes: Uint8Array<ArrayBuffer>; name: string; type: string } {
+  if (round === undefined && list.status !== "approved") throw new Oops(409, "An owner has to approve the changes first.", "not_approved");
+  const kept = keptFile(workspaceId, list.id, round ?? list.round);
+  let made: Made;
+  if (kept) made = { bytes: new Uint8Array(readFile(workspaceId, kept.file_id).data), name: kept.name, encoding: kept.encoding };
+  else if (list.status === "approved" && (round ?? list.round) === list.round) made = buildFile(workspaceId, list, changesOf(workspaceId, list));
+  else throw notFound("That file");
+  const bytes = made.encoding === "utf-8" ? made.bytes : encode(new TextDecoder("utf-8", { ignoreBOM: true }).decode(made.bytes), made.encoding);
+  const end = made.name.slice(made.name.lastIndexOf(".") + 1).toLowerCase();
+  const type = end === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : end === "xml" ? "application/xml" : made.encoding === "utf-8" ? "text/csv; charset=utf-8" : "text/csv";
+  return { bytes, name: round === undefined ? made.name : made.name.replace(/(\.[^.]+)$/, `-approval-${round}$1`), type };
+}
+
+export type Approval = { round: number; changes: number; by: string; on: string; file: boolean };
+/** Every approval of this list, newest first. */
+export const approvalsOf = (ws: { id: string }, listId: string): Approval[] =>
+  (db().prepare(`select c.round, count(*) changes, c.approved_by by, max(c.approved_at) at, max(f.approved_on) kept
+    from change c left join approved_file f on f.list_id = c.list_id and f.round = c.round where c.workspace_id = ? and c.list_id = ? group by c.round order by c.round desc`).all(ws.id, listId) as { round: number; changes: number; by: string; at: string; kept: string | null }[])
+    .map(({ at, kept, ...r }) => ({ ...r, on: kept ?? dayOf(ws, at), file: !!kept }));
 
 export function recordCsv(workspaceId: string, list: ItemList): string {
   const rows = db().prepare("select * from change where workspace_id = ? and list_id = ? order by round, row").all(workspaceId, list.id) as Record<string, unknown>[];
   return csv(["round", "row", "barcode", "name", "before", "after", "why", "words", "title", "url", "read_on", "decided_by", "approved_by", "approved_at"], rows);
 }
 
-/** Deletes a list, its items and the file it came from. */
-export function removeList(ws: Shop, id: string): ItemList {
-  const gone = ws.data.remove<ItemList>("item_list", id, "That list");
-  if (gone.file_id) try { deleteFile(ws.id, gone.file_id); } catch { /* already gone */ }
-  return gone;
+/** Why this person can't delete a list, or null. Once it was approved only an owner can, also after it was reopened. */
+export function keptFrom(ws: { id: string; role?: string }, list: ItemList): string | null {
+  if (!list.kept_at || ws.role === "owner") return null;
+  const owners = (db().prepare("select u.name from member m join user u on u.id = m.userId where m.organizationId = ? and m.role = 'owner' order by m.createdAt").all(ws.id) as { name: string }[]).map((o) => o.name);
+  return `This list was approved, so it is kept. Only an owner can delete it.${owners.length ? ` Ask ${owners.length > 3 ? `${owners.slice(0, 3).join(", ")} or another owner` : owners.join(" or ")}.` : ""}`;
+}
+/** Deletes a list, its items, its approvals and their files, and the file it came from. */
+export function removeList(ws: Shop & { role: string }, id: string): ItemList {
+  const list = ws.data.get<ItemList>("item_list", id, "That list"), blocked = keptFrom(ws, list);
+  if (blocked) throw new Oops(403, blocked, "owner_only");
+  const files = (db().prepare("select file_id from approved_file where workspace_id = ? and list_id = ?").all(ws.id, id) as { file_id: string }[]).map((f) => f.file_id);
+  ws.data.remove("item_list", id);
+  for (const f of [...files, list.file_id]) if (f) try { deleteFile(ws.id, f); } catch { /* already gone */ }
+  return list;
 }

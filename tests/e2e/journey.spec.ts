@@ -76,6 +76,14 @@ test("fix a list from upload to till", async ({ page, browser }) => {
   await page.getByRole("button", { name: "Reopen list" }).click();
   await page.getByRole("button", { name: "Yes, reopen list" }).click();
   await expect(page.getByRole("heading", { name: "2 flags to change" })).toBeVisible();
+  // The file of the approval stays, as it was.
+  await expect(page.getByRole("heading", { name: "Earlier approvals" })).toBeVisible();
+  await expect(page.getByText("Approval 1: 2 changes, approved by Owner on")).toBeVisible();
+  await checkPage(page);
+  const old = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download the file of approval 1" }).click();
+  const first = await old; expect(first.suggestedFilename()).toBe("till-snap-approval-1.csv");
+  expect(readFileSync(await first.path(), "utf8")).toBe(csv.replace("20Z,GROCERY,TRUE,20", "20Z,GROCERY,FALSE,20").replace("CHIPS,SNACKS,FALSE", "CHIPS,SNACKS,TRUE"));
 
   // Next week's list, pasted. The answer about MISC 4417 is still there and only the new item is new.
   await page.goto("/app");
@@ -195,6 +203,15 @@ test("sign up, work, upload, invite, reset, export and delete", async ({ page, b
   await zone.selectOption("America/Los_Angeles"); await page.getByRole("button", { name: "Save time zone" }).click(); await expect(page.getByText("Saved.")).toBeVisible();
   await page.reload(); await expect(zone).toHaveValue("America/Los_Angeles"); await page.goto(here); await theirs.reload();
   await expect(theirs.getByText("Pacific. An owner can change it.")).toBeVisible(); await expect(theirs.getByRole("combobox", { name: "Time zone" })).toHaveCount(0);
+  // Once a list is approved, the colleague can't delete it. The owner can, and is told what goes.
+  await page.goto("/app"); await addList(page); const list = page.url();
+  await theirs.goto(list); await expect(theirs.getByRole("button", { name: "Delete list" })).toBeVisible();
+  await page.getByRole("button", { name: "Approve changes" }).click(); await page.getByRole("button", { name: "Yes, approve changes" }).click();
+  await expect(page.getByRole("heading", { name: "2 changes approved" })).toBeVisible();
+  await theirs.reload(); await expect(theirs.getByText("This list was approved, so it is kept. Only an owner can delete it. Ask Owner.")).toBeVisible();
+  await expect(theirs.getByRole("button", { name: "Delete list" })).toHaveCount(0); await checkPage(theirs);
+  await page.getByRole("button", { name: "Delete list" }).click(); await expect(page.getByText(/^Delete .*, its record and the file of every approval\?/)).toBeVisible(); await checkPage(page);
+  await page.getByRole("button", { name: "Yes, delete list" }).click(); await page.waitForURL("**/app"); expect((await theirs.goto(list))!.status()).toBe(404);
   await other.close();
 
   // Forget the password, reset it from the message, and find the work still there.
