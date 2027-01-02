@@ -37,7 +37,7 @@ describe("unknown facts", () => {
     expect(judge({ name: "CHOCOLATE BAR" }, place("ID"), { answer: { facts: { flour: false } } }).answer).toBe("barred");
   });
   it("asks what a nameless item is", () => expect(judge({ name: "MISC 4417" }, place("OK")).ask).toEqual(["kind"]));
-  it("never lets a shop's decision beat the federal rule", () => {
+  it("never lets a store's decision beat the federal rule", () => {
     for (const p of [federal, ...covered]) expect(judge({ name: "MARLBORO RED KS" }, p, { answer: { allowed: true } }).answer).toBe("barred");
   });
   it("follows Oklahoma's list over its page", () => {
@@ -66,7 +66,7 @@ describe("report", () => {
   it("leaves unsure, right and skipped cells alone", () => {
     expect([newFlag(true, "look"), newFlag(true, "allowed"), newFlag(true, "barred", true), newFlag(true, "barred"), newFlag(undefined, "allowed")]).toEqual([undefined, undefined, undefined, false, true]);
   });
-  it("adds up sales only from the shop's own numbers", () => {
+  it("adds up sales only from the store's own numbers", () => {
     expect(totals([{ flag: false, answer: "allowed" }]).refusedSales).toBeUndefined();
     expect(totals([{ flag: false, answer: "allowed", sold: 12.5 }, { flag: true, answer: "barred", sold: 90 }]).refusedSales).toBe(12.5);
   });

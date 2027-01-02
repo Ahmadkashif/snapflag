@@ -7,8 +7,8 @@ import { day } from "@/ui/verdict";
 
 export const metadata: Metadata = { title: "History" };
 const words: Record<string, string> = {
-  "shop.added": "added a shop", "shop.changed": "changed a shop", "shop.deleted": "deleted a shop",
-  "list.added": "uploaded a list", "list.checked": "checked a list", "list.approved": "approved", "list.reopened": "reopened a list", "list.deleted": "deleted a list", "list.loaded": "loaded a list into the till",
+  "shop.added": "added a store", "shop.changed": "changed a store", "shop.deleted": "deleted a store",
+  "list.added": "uploaded a list", "list.checked": "checked a list", "list.approved": "approved", "list.reopened": "reopened a list", "list.deleted": "deleted a list", "list.loaded": "loaded a list into the register",
   "items.answered": "answered for", "items.left_out": "left out of the change", "items.put_back": "put back into the change", "item.answered": "answered at the counter", "answer.removed": "forgot the answer for",
   "workspace.zone": "changed the time zone", "link.made": "made a share link", "link.renewed": "made a new share link", "link.stopped": "switched off a share link",
 };

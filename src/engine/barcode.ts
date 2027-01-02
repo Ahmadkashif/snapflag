@@ -1,4 +1,4 @@
-/** Barcodes as tills really print them: missing zeros, missing check digits, short UPC-E codes. */
+/** Barcodes as registers really print them: missing zeros, missing check digits, short UPC-E codes. */
 
 /** The last digit of a UPC or EAN, worked out from the digits before it. */
 export function checkDigit(body: string): number {
@@ -17,17 +17,17 @@ export function expandUpcE(code: string): string | undefined {
 }
 
 export type Barcode = {
-  /** The digits as the shop has them. */
+  /** The digits as the store has them. */
   given: string;
-  /** Every 14-digit form this code could stand for, best guess first. Empty for a shop's own codes and PLUs. */
+  /** Every 14-digit form this code could stand for, best guess first. Empty for a store's own codes and PLUs. */
   forms: string[];
   /** What had to be repaired to read it. */
   repaired?: "check digit" | "short code";
 };
 
 /**
- * Reads a barcode from a till. A code that passes its check digit is taken as it is.
- * One that doesn't is read as a code whose check digit the till left off.
+ * Reads a barcode from a register. A code that passes its check digit is taken as it is.
+ * One that doesn't is read as a code whose check digit the register left off.
  */
 export function readBarcode(raw: unknown): Barcode {
   let given = String(raw ?? "").trim().replace(/^'|[\s-]/g, "");
@@ -35,7 +35,7 @@ export function readBarcode(raw: unknown): Barcode {
   if (/^\d(\.\d+)?e\+\d+$/i.test(given)) given = BigInt(Math.round(Number(given))).toString(); // a spreadsheet's 1.23E+11
   if (!/^\d+$/.test(given)) return { given, forms: [] };
   const bare = given.replace(/^0+/, "");
-  if (given.length > 14 || bare.length < 6) return { given, forms: [] }; // PLUs and the shop's own numbers
+  if (given.length > 14 || bare.length < 6) return { given, forms: [] }; // PLUs and the store's own numbers
   const forms: string[] = [];
   let repaired: Barcode["repaired"];
   const short = given.length === 8 ? expandUpcE(given) : undefined;
@@ -51,7 +51,7 @@ export function readBarcode(raw: unknown): Barcode {
 }
 
 /**
- * Some tills leave the check digit off every code. Looks at the whole list to tell which kind it is,
+ * Some registers leave the check digit off every code. Looks at the whole list to tell which kind it is,
  * so a code that passes by chance isn't read the wrong way.
  */
 export function listStyle(codes: unknown[]): "full" | "no check digit" {

@@ -15,13 +15,13 @@ const load = async (url: string) => expect((await new Browser().post(`/api/share
 test.each([["America/New_York", "2027-01-15T01:00:00Z", "2027-01-14", "2027-04-14"], ["America/Los_Angeles", "2027-01-15T01:00:00Z", "2027-01-14", "2027-04-14"], ["Asia/Tokyo", "2027-01-14T20:00:00Z", "2027-01-15", "2027-04-15"]])("%s: a list is approved and loaded on the day there", async (zone, now, day, last) => {
   at(now);
   const p = await inZone(zone), { id } = await listOf(p, "SECRET-A.csv", { approved: true }); expect(row(id).approved_on).toBe(day);
-  // The dealer has no account, so the day is the shop's.
+  // The dealer has no account, so the day is the store's.
   const link = await shared(p, id); expect([link.until, link.opened]).toEqual([last, null]);
   await load(link.url); expect(row(id).loaded_on).toBe(day);
   expect((await p.get("/api/workspace/export")).headers.get("content-disposition")).toContain(day);
 });
 
-test("a state's own limits start at midnight at the shop", async () => {
+test("a state's own limits start at midnight at the store", async () => {
   const add = async (zone: string, now: string) => { at(now); return (await (await inZone(zone)).post("/api/stores", { name: "Corner", place: "KS" })).status; };
   expect(await add("America/Chicago", "2027-02-15T01:00:00Z")).toBe(200); expect(await add("America/Chicago", "2027-02-15T06:00:00Z")).toBe(400);
   expect(await add("Pacific/Honolulu", "2027-02-15T06:00:00Z")).toBe(200);

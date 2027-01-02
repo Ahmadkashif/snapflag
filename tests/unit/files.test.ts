@@ -7,18 +7,18 @@ const bytes = (s: string) => new TextEncoder().encode(s);
 const text = (b: Uint8Array) => new TextDecoder().decode(b);
 const flip = (file: Uint8Array, changes: [number, string][]) => { const f = openFile(file); return f.write(guessColumns(f.header, f.rows).flag!, new Map(changes)); };
 
-const till = '\ufeffUPC,Description,Price,Department,Cost,Foodstampable,PLU\r\n"034000002405","HRSH MLK CHOC, KS",2.49,CANDY,1.10,TRUE,\r\n012000001291,PEPSI 20OZ,2.29,SODA,,TRUE,\r\n4011,BANANAS "FRESH",0.59,PRODUCE,,FALSE,4011\r\n';
+const register = '\ufeffUPC,Description,Price,Department,Cost,Foodstampable,PLU\r\n"034000002405","HRSH MLK CHOC, KS",2.49,CANDY,1.10,TRUE,\r\n012000001291,PEPSI 20OZ,2.29,SODA,,TRUE,\r\n4011,BANANAS "FRESH",0.59,PRODUCE,,FALSE,4011\r\n';
 
 test("a CSV comes back the same except for the changed cells", () => {
-  const out = text(flip(bytes(till), [[0, "FALSE"], [2, "TRUE"]]));
-  expect(out).toBe(till.replace(',1.10,TRUE,', ',1.10,FALSE,').replace(',FALSE,4011', ',TRUE,4011').replace("\ufeff", ""));
-  const back = flip(bytes(till), [[0, "FALSE"], [2, "TRUE"]]);
+  const out = text(flip(bytes(register), [[0, "FALSE"], [2, "TRUE"]]));
+  expect(out).toBe(register.replace(',1.10,TRUE,', ',1.10,FALSE,').replace(',FALSE,4011', ',TRUE,4011').replace("\ufeff", ""));
+  const back = flip(bytes(register), [[0, "FALSE"], [2, "TRUE"]]);
   expect([...back.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
 });
 test("no changes gives back the exact bytes, in every encoding", () => {
   const latin = Uint8Array.from("UPC;Name;EBT\n012000001291;JALAPE\xd1O CHIPS;Y\n012000001292;CAF\xc9;N\n", (c) => c.charCodeAt(0));
   expect(decode(latin).encoding).toBe("windows-1252");
-  for (const b of [bytes(till), latin, encode("\ufeffUPC\tName\tSNAP\r\n012000001291\tPepsi\tY\r\n", "utf-16le")]) expect([...openFile(b).write(2, new Map())]).toEqual([...b]);
+  for (const b of [bytes(register), latin, encode("\ufeffUPC\tName\tSNAP\r\n012000001291\tPepsi\tY\r\n", "utf-16le")]) expect([...openFile(b).write(2, new Map())]).toEqual([...b]);
   expect([...flip(latin, [[0, "N"]])]).toEqual([...latin].map((c, i, a) => (c === 89 && a[i + 1] === 10 ? 78 : c)));
 });
 test("every byte survives windows-1252", () => { const all = Uint8Array.from({ length: 256 }, (_, i) => i); expect([...encode(new TextDecoder("windows-1252").decode(all), "windows-1252")]).toEqual([...all]); });
@@ -26,7 +26,7 @@ test("a list without titles, and one with a title line above the header", () => 
   const bare = openFile(bytes("012000001291,PEPSI 20OZ,SODA,Y\n034000002405,HERSHEY BAR,CANDY,N\n028400090896,DORITOS,CHIPS,Y\n028400090897,FRITOS,CHIPS,Y\n"));
   expect([bare.hasHeader, bare.rows.length]).toEqual([false, 4]);
   expect(guessColumns(bare.header, bare.rows)).toMatchObject({ barcode: 0, name: 1, flag: 3 });
-  const titled = openFile(bytes("Corner Shop price book\nUPC,Item Name,Dept,SNAP Eligible,Units Sold\n012000001291,PEPSI,SODA,Y,12\n"));
+  const titled = openFile(bytes("Corner Store price book\nUPC,Item Name,Dept,SNAP Eligible,Units Sold\n012000001291,PEPSI,SODA,Y,12\n"));
   expect(titled.rows).toHaveLength(1);
   expect(guessColumns(titled.header, titled.rows)).toEqual({ barcode: 0, name: 1, department: 2, flag: 3, sales: 4 });
 });
@@ -62,7 +62,7 @@ const xml = `<?xml version="1.0"?>
  <Item id="2"><Code format="upcA">041303000014</Code><Desc><![CDATA[MILK 2%]]></Desc><Dept>DAIRY</Dept><Flags snap="N"/><FoodStamp/></Item>
  <Item id="3"><Code format="upcA">034000002405</Code><Desc>HERSHEY</Desc><Dept>CANDY</Dept><Flags snap="Y"/></Item>
 </Items></Pricebook>`;
-test("till XML: items are found, elements and attributes can both be changed, the rest stays", () => {
+test("register XML: items are found, elements and attributes can both be changed, the rest stays", () => {
   const f = openFile(bytes(xml));
   expect(f.rows.map((r) => r[f.header.indexOf("Desc")])).toEqual(["PEPSI & ICE", "MILK 2%", "HERSHEY"]);
   const stamp = f.header.indexOf("FoodStamp");

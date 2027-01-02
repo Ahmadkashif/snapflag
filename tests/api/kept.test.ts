@@ -99,6 +99,6 @@ test("lists approved before this version are kept, and get their file when they 
   expect((await text(o, l.id, 1)).body).toBe(first);
 });
 
-test("deleting a shop removes the kept files too", async () => {
+test("deleting a store removes the kept files too", async () => {
   await twice(); await o.ok("DELETE", `/api/stores/${(await storeOf(o)).id}`); expect(files()).toBe(0);
 });

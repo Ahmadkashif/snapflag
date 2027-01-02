@@ -1,12 +1,12 @@
 import { type FactKey, type Facts, isKind, type KindId, kinds, questions } from "./facts.ts";
 import { type Label, labelFacts, labelKind } from "./label.ts";
 import { read } from "./logic.ts";
-import { covered, federal, type Limit, type Place } from "./places.ts";
+import { covered, federal, type Limit, type Place, rotisserieLaw } from "./places.ts";
 import { readDepartment, readName, spell } from "./reader.ts";
 
 export type Item = { barcode?: string; name: string; department?: string };
-/** What a person at the shop told us. It wins over everything we read ourselves. */
-export type Answer = { kind?: string; facts?: Facts; /** The shop's own decision, for instance after asking the state. */ allowed?: boolean };
+/** What a person at the store told us. It wins over everything we read ourselves. */
+export type Answer = { kind?: string; facts?: Facts; /** The store's own decision, for instance after asking the state. */ allowed?: boolean; /** The day this was said, if it was said before. */ on?: string };
 export type Known = {
   label?: Label;
   /** The state's own list has this barcode. `repaired` when the state's column was damaged and we matched the mended code. */
@@ -15,15 +15,16 @@ export type Known = {
   notListed?: boolean;
   answer?: Answer;
 };
-export type Source = { words: string; title: string; url: string; read: string };
-/** Points at the official words: the place, then the limit's id, "named" and a number, or "list". */
+export type Source = { words: string; title: string; url: string; read: string; /** A second text that changes the first, and what it changes. */ also?: Source & { say: string } };
+/** Points at the official words: the place, then the limit's id, "named" and a number, or "list". "US:hot:law" shows the 2026 law too. Lists approved before that law say "US:hot" and stay as they were. */
 export type Ref = string;
 export function sourceOf(ref: Ref): Source {
   const [where, id, n] = ref.split(":");
+  if (id === "rotisserie") return { words: rotisserieLaw.words, title: rotisserieLaw.title, url: rotisserieLaw.url, read: rotisserieLaw.read };
   const p = covered.find((c) => c.id === where) ?? federal;
   if (id === "list") return { words: "On the state's list of barcodes that are not allowed.", title: p.sources.list?.title ?? "", url: p.sources.list?.url ?? "", read: p.read };
   const l = id === "named" ? p.named[Number(n)] : p.limits.find((x) => x.id === id) ?? p.limits[0];
-  return { words: l.words, title: p.sources[l.source].title, url: p.sources[l.source].url, read: p.read };
+  return { words: l.words, title: p.sources[l.source].title, url: p.sources[l.source].url, read: p.read, ...(n === "law" && "also" in l ? { also: l.also } : {}) };
 }
 export type Verdict = {
   answer: "allowed" | "barred" | "look";
@@ -72,7 +73,7 @@ export function judge(item: Item, place: Place, known: Known = {}): Verdict {
     const group = kinds[kind].group;
     const never = group === "Never allowed" || group === "Medicine";
     if (dept.kind === "barred" && !never) conflict = `The name looks like ${lower(kinds[kind].name)}, but it is in your department ${item.department}.`;
-    else if (dept.kind === "hot" && !never && kind !== "fountain") base = { ...base, hot: undefined };
+    else if (dept.kind === "hot" && !never && kind !== "fountain" && base.hot !== true) base = { ...base, hot: undefined };
     else if ((dept.kind === "candy" || dept.kind === "energy") && group !== "Candy" && group !== "Drinks" && !never && kind !== "bakingChips") conflict = `The name looks like ${lower(kinds[kind].name)}, but it is in your department ${item.department}.`;
     else if (dept.kind === "energy" && group === "Drinks" && !base.energy) conflict = `The name looks like ${lower(kinds[kind].name)}, but it is in your department ${item.department}.`;
     else if (dept.kind === "drinks" && group !== "Drinks" && !never && group !== "Candy") conflict = `The name looks like ${lower(kinds[kind].name)}, but it is in your department ${item.department}.`;
@@ -89,14 +90,17 @@ export function judge(item: Item, place: Place, known: Known = {}): Verdict {
     Object.assign(facts, l);
   }
   Object.assign(facts, answer?.facts);
+  // A person who calls a rotisserie chicken "hot food" still has a rotisserie chicken.
+  if (name.kind === "rotisserie" && (said === "hotFood" || said === "heatable" || said === "coldPrepared")) facts.rotisserie = true;
   if (facts.sweetened === false && facts.artificial === undefined) facts.artificial = false;
 
   const first: Ref = place.limits[0] ? `${place.id}:${place.limits[0].id}` : US("nonfood");
   const verdict = (v: Pick<Verdict, "answer" | "why" | "ref"> & Partial<Verdict>): Verdict => ({ kind, how, because, facts, ask: [], ...v });
 
-  // 3. The shop's own decision, never over a federal limit.
-  for (const l of federal.limits) if (kind && read(l.rule, facts).value) return verdict({ answer: "barred", limit: l.name, why: l.id === "nonfood" ? `${kinds[kind].name} can't be bought with SNAP anywhere.` : `${l.name} can't be bought with SNAP anywhere.`, ref: US(l.id) });
-  if (answer?.allowed !== undefined) return verdict({ answer: answer.allowed ? "allowed" : "barred", how: "person", because: "you decided this", why: `You decided this is ${answer.allowed ? "allowed" : "not allowed"}.`, ref: first });
+  // 3. The store's own decision, never over a federal limit. A decision on hot rotisserie chicken from before we read the new law doesn't count.
+  const hen = facts.rotisserie && facts.hot !== false, decided = hen && answer?.on && answer.on < rotisserieLaw.read ? undefined : answer?.allowed;
+  for (const l of federal.limits) if (kind && !(hen && l.id === "hot") && read(l.rule, facts).value) return verdict({ answer: "barred", limit: l.name, why: l.id === "nonfood" ? `${kinds[kind].name} can't be bought with SNAP anywhere.` : l.id === "hot" ? "Hot food can't be bought with SNAP, except hot rotisserie chicken." : `${l.name} can't be bought with SNAP anywhere.`, ref: l.also ? US("hot:law") : US(l.id) });
+  if (decided !== undefined) return verdict({ answer: decided ? "allowed" : "barred", how: "person", because: "you decided this", why: `You decided this is ${decided ? "allowed" : "not allowed"}.`, ref: hen ? US("rotisserie") : first });
 
   // 4. The state's own list of barcodes.
   if (listed) return verdict({
@@ -120,9 +124,11 @@ export function judge(item: Item, place: Place, known: Known = {}): Verdict {
   }
 
   // 6. The rule, word by word.
+  if (hen && facts.hot) return verdict({ answer: "look", why: `${rotisserieLaw.say} Ask your state's SNAP office, then answer here.`, ref: US("rotisserie"), ask: ["decide"], group: group("law") });
+  if (hen) return verdict({ answer: "look", why: `Sold cold, this is ordinary food. Sold hot, it depends on a new law. ${rotisserieLaw.say}`, ref: US("rotisserie"), ask: ["hot"], group: group("hot") });
   const missing = new Set<FactKey>();
   for (const l of federal.limits) read(l.rule, facts).missing.forEach((k) => missing.add(k));
-  if (missing.has("hot")) return verdict({ answer: "look", why: "Food sold hot is not allowed. The same food sold cold is.", ref: US("hot"), ask: ["hot"], group: group("hot") });
+  if (missing.has("hot")) return verdict({ answer: "look", why: "Food sold hot is not allowed, except rotisserie chicken. The same food sold cold is.", ref: US("hot:law"), ask: ["hot"], group: group("hot") });
   let unsure: Limit | undefined;
   missing.clear();
   for (const l of place.limits) {

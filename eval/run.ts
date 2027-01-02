@@ -26,7 +26,7 @@ const half = (upc: string) => (parseInt(createHash("sha256").update(`snap${upc.r
 const mine = raw.filter((r) => half(r.upc) === part);
 
 console.log(`## 1. Items Oklahoma bars, ${part} half, read from the name alone (the list itself switched off)`);
-for (const [what, rows] of [["till-style names", mine.filter((r) => r.cat === "N/A")], ["full names", mine.filter((r) => r.cat !== "N/A")]] as const) {
+for (const [what, rows] of [["register-style names", mine.filter((r) => r.cat === "N/A")], ["full names", mine.filter((r) => r.cat !== "N/A")]] as const) {
   const vs = rows.map((r) => ({ r, v: judge({ name: r.cat === "N/A" ? r.name : `${r.brand} ${r.name}` }, place("OK")) }));
   const c = count(vs.map((x) => x.v));
   console.log(`${what}: barred ${pct(c.barred, rows.length)}, needs a look ${pct(c.look, rows.length)}, called allowed ${pct(c.allowed, rows.length)}`);

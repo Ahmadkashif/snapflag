@@ -1,6 +1,6 @@
 /** What the rules ask about a product. A missing fact means "we don't know", never "no". */
 export type Facts = {
-  food?: boolean; alcohol?: boolean; tobacco?: boolean; hot?: boolean;
+  food?: boolean; alcohol?: boolean; tobacco?: boolean; hot?: boolean; rotisserie?: boolean;
   beverage?: boolean; ready?: boolean; carbonated?: boolean; sweetened?: boolean; artificial?: boolean;
   addedSugar?: number; sugar8?: number; juice?: number; milk?: boolean; coffeeTea?: boolean; coffee?: boolean; soda?: boolean; kombucha?: boolean;
   energy?: boolean; caffeine8?: number; caffeineTotal?: number; stimulant?: boolean; medical?: boolean; meal?: boolean;
@@ -12,7 +12,7 @@ export type FactKey = keyof Facts;
 
 /** The question a person answers from the label when a rule needs a fact we don't have. */
 export const questions: Partial<Record<FactKey, { ask: string; hint: string; number?: string }>> = {
-  hot: { ask: "Is it hot when you sell it?", hint: "Food sold hot, ready to eat, is not allowed anywhere." },
+  hot: { ask: "Is it hot when you sell it?", hint: "Food sold hot, ready to eat, is not allowed, except hot rotisserie chicken." },
   ready: { ask: "Is it ready to drink?", hint: "Say no for powders and concentrates you mix at home." },
   carbonated: { ask: "Is it fizzy?", hint: "Look for \"carbonated water\" in the ingredients." },
   sweetened: { ask: "Is it sweetened?", hint: "Sugar, syrup, honey or any sweetener in the ingredients counts." },
@@ -126,6 +126,7 @@ export const kinds = {
   grocery: { name: "Groceries", group: "Food", typical: food({}) },
   coldPrepared: { name: "Cold sandwich, salad or deli food", group: "Food", typical: food({ hot: false }) },
   heatable: { name: "Food that may be sold hot", group: "Food", typical: { ...food({}), hot: undefined } },
+  rotisserie: { name: "Rotisserie chicken", group: "Food", typical: { ...food({ rotisserie: true }), hot: undefined } },
   seeds: { name: "Seeds and plants that grow food", group: "Food", typical: food({}) },
   infant: { name: "Baby food or formula", group: "Food", typical: food({ milk: true, meal: true }) },
 

@@ -12,10 +12,10 @@ export default function Page() {
       <p>It compares your item list with public SNAP rules and suggests changes. You decide which changes to make. It is not legal advice and it is not run or approved by any government office.</p>
       <h2>Your part</h2>
       <ul>
-        <li>Your shop stays responsible for what it sells for SNAP and for the flags in its till.</li>
-        <li>An owner reviews the changes before approving them. Check a few items at the till after loading a file.</li>
+        <li>Your store stays responsible for what it sells for SNAP and for the flags in its register.</li>
+        <li>An owner reviews the changes before approving them. Check a few items at the register after loading a file.</li>
         <li>Upload only lists you have the right to use. Keep your password to yourself.</li>
-        <li>Don&apos;t try to break the service or get at other shops&apos; data.</li>
+        <li>Don&apos;t try to break the service or get at other stores&apos; data.</li>
       </ul>
       <h2>Mistakes</h2>
       <p>The answers can be wrong. Our <Link href="/method">accuracy page</Link> says how often in our own tests. States also change their rules. We show the day we read each one.</p>

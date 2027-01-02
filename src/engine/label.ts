@@ -56,7 +56,7 @@ export function labelFacts(l: Label, drink: boolean): Facts {
   return f;
 }
 
-/** What the label says the product is, when the till's own name can't be read. */
+/** What the label says the product is, when the register's own name can't be read. */
 export function labelKind(l: Label): Reading {
   const byName = readName(`${l.brand.split(",")[0]} ${l.name}`);
   if (byName.kind && !byName.weak) return { ...byName, how: "label", because: `the label says ${l.name.slice(0, 80)}` };

@@ -26,7 +26,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <footer className="foot">
         <div>
           <Logo />
-          <p>SnapFlag reads public rules. It is not run by any government office, and it is not legal advice. The shop stays responsible for its flags.</p>
+          <p>SnapFlag reads public rules. It is not run by any government office, and it is not legal advice. The store stays responsible for its flags.</p>
         </div>
         <nav aria-label="More">
           <Link href="/method">Method and accuracy</Link>
@@ -35,7 +35,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
         </nav>
-        {!who && <Do path="/api/sample" then="/app">Try the sample shop</Do>}
+        {!who && <Do path="/api/sample" then="/app">Try the sample store</Do>}
       </footer>
     </>
   );

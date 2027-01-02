@@ -1,7 +1,9 @@
 import { all, any, atLeast, is, no, not, over, type Rule } from "./logic.ts";
 
 /** One thing a place does not allow, with the official words it comes from. */
-export type Limit = { id: string; name: string; rule: Rule; words: string; source: string };
+export type Limit = { id: string; name: string; rule: Rule; words: string; source: string; /** A second text that changes the first. */ also?: Text };
+/** Official words with their own source and the day we read them. */
+export type Text = { words: string; title: string; url: string; read: string; say: string };
 /** Products an official page names one by one. These win over our reading of the definition. */
 export type Named = { match: RegExp; allowed: boolean; words: string; source: string };
 export type Place = {
@@ -14,7 +16,7 @@ export type Place = {
   limits: Limit[]; named: Named[];
   /** Things the state's text leaves open. These always go to "needs a look". */
   open?: { rule: Rule; say: string; /** Settled when the barcode was looked up and is not on the state's list. */ settledByList?: boolean }[];
-  /** How much the state leaves open, in plain words. Shown to the shop. */
+  /** How much the state leaves open, in plain words. Shown to the store. */
   notes: string[];
   contact?: string;
 };
@@ -23,12 +25,19 @@ const READ = "2026-12-31";
 const ecfr = { title: "Code of Federal Regulations, 7 CFR 271.2, \"Eligible foods\"", url: "https://www.ecfr.gov/current/title-7/subtitle-B/chapter-II/subchapter-C/part-271/section-271.2" };
 const federalWords = "Any food or food product intended for human consumption except alcoholic beverages, tobacco, and hot foods and hot food products prepared for immediate consumption";
 
+/** Signed on December 23, 2026. Until someone answers, hot rotisserie chicken goes to "needs a look". */
+export const rotisserieLaw: Text = {
+  title: "Farm, Food, and National Security Act of 2026 (H.R. 11270), section 4101", url: "https://www.govinfo.gov/content/pkg/BILLS-119hr11270enr/html/BILLS-119hr11270enr.htm", read: "2027-01-01",
+  words: "by inserting \"hot rotisserie chicken and\" before \"those authorized\"",
+  say: "A law signed on December 23, 2026 adds hot rotisserie chicken to the hot foods SNAP can buy. We found no start date for it and no notice to stores yet.",
+};
+
 export const federal: Place = {
   id: "US", name: "Federal rule only", read: READ, sources: { cfr: ecfr }, named: [], notes: [],
   limits: [
     { id: "alcohol", name: "Alcohol", rule: is("alcohol"), words: federalWords, source: "cfr" },
     { id: "tobacco", name: "Tobacco", rule: is("tobacco"), words: federalWords, source: "cfr" },
-    { id: "hot", name: "Hot food", rule: is("hot"), words: federalWords, source: "cfr" },
+    { id: "hot", name: "Hot food (except hot rotisserie chicken)", rule: is("hot"), words: federalWords, source: "cfr", also: rotisserieLaw },
     { id: "nonfood", name: "Not food", rule: no("food"), words: "Any food or food product intended for human consumption", source: "cfr" },
   ],
 };
@@ -203,7 +212,7 @@ export const notCovered: Record<string, { name: string; why: string }> = {
   UT: { name: "Utah", why: "limits since January 1, 2026. We could not open the state's own definitions." },
   CO: { name: "Colorado", why: "a court put its limits on hold and the case is open." },
   IA: { name: "Iowa", why: "a court put its limits on hold and the case is open." },
-  NE: { name: "Nebraska", why: "a court struck down part of its limits, and new ones were approved in November 2026." },
+  NE: { name: "Nebraska", why: "its limits are on hold, by the NACS list that we read on January 1, 2027." },
   TN: { name: "Tennessee", why: "a court put its limits on hold and the case is open." },
   WV: { name: "West Virginia", why: "a court put its limits on hold and the case is open." },
 };
@@ -222,15 +231,31 @@ export const federalOnly: Record<string, string> = {
 export type StateAnswer = { ok: true; place: Place; until?: string } | { ok: false; name: string; why: string };
 /** A state without limits of its own. The judge puts every item to the federal limits first, so none are listed here: listing them again would read as the state's own. */
 const plain = (id: string, name: string): Place => ({ ...federal, id, name, limits: [] });
+const longDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 /** Our public pages have no workspace, so they use the day in New York. */
 const publicDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-/** The rules for a state on a day, or a polite no. For a shop, give the day in its own time zone. */
+/** The rules for a state on a day, or a polite no. For a store, give the day in its own time zone. */
 export function placeFor(code: string, today = publicDay()): StateAnswer {
   const own = covered.find((p) => p.id === code);
   if (own) return { ok: true, place: own };
   if (notCovered[code]) return { ok: false, ...notCovered[code] };
   const later = startsLater[code];
-  if (later) return today < later.from ? { ok: true, place: plain(code, later.name), until: later.from } : { ok: false, name: later.name, why: `its own limits started on ${later.from}, and we have not read them yet.` };
+  if (later) return today < later.from ? { ok: true, place: plain(code, later.name), until: later.from } : { ok: false, name: later.name, why: `its own limits started on ${longDay(later.from)}, and we have not read them yet.` };
   if (federalOnly[code]) return { ok: true, place: plain(code, federalOnly[code]) };
   return { ok: false, name: code, why: "we don't know that state." };
+}
+
+type Listed = { id: string; name: string };
+/** Every state on a day, sorted into the three kinds. Count from here and never from the tables above: a state changes kind the day its limits start. */
+export function statesOn(today = publicDay()) {
+  const all: Listed[] = [...covered, ...[federalOnly, startsLater, notCovered].flatMap((t) => Object.entries(t).map(([id, s]: [string, string | { name: string }]) => ({ id, name: typeof s === "string" ? s : s.name })))]
+    .map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  const own: Listed[] = [], plain: (Listed & { until?: string })[] = [], refused: (Listed & { why: string })[] = [];
+  for (const s of all) {
+    const a = placeFor(s.id, today);
+    if (!a.ok) refused.push({ ...s, why: a.why });
+    else if (a.place.limits.length) own.push(s);
+    else plain.push({ ...s, until: a.until });
+  }
+  return { own, plain, refused };
 }

@@ -6,7 +6,7 @@
 |---|---|---|
 | Rules for six states and the federal rule | Written by us from the official pages, with short quotations. Each rule carries its link and the date we read it (`src/engine/places.ts`) | Laws and government rules. Facts, with short quotations and the source named |
 | Word list for item names | Written by us. Checked against one half of Oklahoma's list | Ours |
-| Sample shop | Made up by us. Codes start with 4000000, the range kept for codes used inside a shop | Ours |
+| Sample store | Made up by us. Codes start with 4000000, the range kept for codes used inside a store | Ours |
 | Archivo typeface, through `@fontsource-variable/archivo` | Omnibus-Type | SIL Open Font License 1.1 |
 | Logo and pictures | Drawn for SnapFlag | Ours |
 

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { own, plain, refused, stateName } from "./states";
+import { statesOn } from "@/engine/places";
+import { stateName } from "./states";
 
 /** Each state as a square, close to where it sits on the map. */
 const rows = ["AK.........ME", ".........VTNH", "WAIDMTNDMNILWIMINYRIMA", "ORNVWYSDIAINOHPANJCT", "CAUTCONEMOKYWVVAMDDE", ".AZNMKSARTNNCSCDC", "...OKLAMSALGA", "HI..TX....FL"];
@@ -8,6 +9,7 @@ rows.forEach((r, y) => { for (let i = 0, x = 0; i < r.length; x++) { if (r[i] ==
 
 /** The six states with their own limits are links. The rest is a picture; the page with all states says the same in words. */
 export function StateMap() {
+  const { own, plain, refused } = statesOn();
   const kind = (id: string) => (own.some((s) => s.id === id) ? "own" : refused.some((s) => s.id === id) ? "none" : "plain");
   return (
     <figure className="map">

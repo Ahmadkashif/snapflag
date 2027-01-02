@@ -1,6 +1,7 @@
-import { own, plain, refused } from "./states";
+import { statesOn } from "@/engine/places";
 
-export function StateSelect({ id, name = "place", value = "" }: { id: string; name?: string; value?: string }) {
+export function StateSelect({ id, name = "place", value = "", today }: { id: string; name?: string; value?: string; /** The day in the workspace. */ today: string }) {
+  const { own, plain, refused } = statesOn(today);
   return (
     <select id={id} name={name} defaultValue={value} required>
       <option value="" disabled>Choose a state</option>

@@ -10,13 +10,13 @@ test.beforeEach(async ({ context }, info) => {
 
 const csv = ["UPC,Description,Department,Foodstampable,Sales", "041000000010,WHT BREAD 20Z,GROCERY,TRUE,10", "041000000027,COCA COLA 20Z,GROCERY,TRUE,20.50", "041000000034,LAYS POT CHIPS,SNACKS,FALSE,30.25", "041000000041,MISC 4417,GROCERY,TRUE,1", "041000000058,MARLBORO RED KS,TOBACCO,FALSE,99", ""].join("\r\n");
 async function addShop(page: Page, state = "Indiana") {
-  await page.getByLabel("Shop name").fill("Main Street");
+  await page.getByLabel("Store name").fill("Main Street");
   await page.getByLabel("State").selectOption({ label: state });
-  await page.getByRole("button", { name: "Add shop" }).click();
+  await page.getByRole("button", { name: "Add store" }).click();
   await expect(page.getByRole("heading", { name: "Main Street" })).toBeVisible();
 }
-async function addList(page: Page, name = "till.csv", data = csv) {
-  await page.getByLabel("Item list from your till").setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(data) });
+async function addList(page: Page, name = "register.csv", data = csv) {
+  await page.getByLabel("Item list from your register").setInputFiles({ name, mimeType: "text/csv", buffer: Buffer.from(data) });
   await page.getByRole("button", { name: /Upload/ }).click();
   await expect(page.getByRole("heading", { name: "Is this right?" })).toBeVisible();
   await checkPage(page);
@@ -24,7 +24,7 @@ async function addList(page: Page, name = "till.csv", data = csv) {
   await expect(page.getByRole("heading", { name })).toBeVisible();
 }
 
-test("fix a list from upload to till", async ({ page, browser }) => {
+test("fix a list from upload to register", async ({ page, browser }) => {
   await signUp(page);
   await addShop(page);
   await addList(page);
@@ -60,10 +60,10 @@ test("fix a list from upload to till", async ({ page, browser }) => {
   await expect(dealer.getByRole("cell", { name: "041000000027" })).toBeVisible();
   await checkPage(dealer);
   await dealer.getByLabel("Your name").fill("Dana");
-  await dealer.getByRole("button", { name: "It is in the till" }).click();
+  await dealer.getByRole("button", { name: "It is in the register" }).click();
   await expect(dealer.getByText("Dana marked this as loaded")).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Dana loaded it into the till")).toBeVisible();
+  await expect(page.getByText("Dana loaded it into the register")).toBeVisible();
   await page.getByRole("button", { name: "Switch off" }).click();
   await expect(page.getByRole("button", { name: "Make a link" })).toBeVisible();
   expect((await dealer.goto(link))!.status()).toBe(404);
@@ -82,7 +82,7 @@ test("fix a list from upload to till", async ({ page, browser }) => {
   await checkPage(page);
   const old = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download the file of approval 1" }).click();
-  const first = await old; expect(first.suggestedFilename()).toBe("till-snap-approval-1.csv");
+  const first = await old; expect(first.suggestedFilename()).toBe("register-snap-approval-1.csv");
   expect(readFileSync(await first.path(), "utf8")).toBe(csv.replace("20Z,GROCERY,TRUE,20", "20Z,GROCERY,FALSE,20").replace("CHIPS,SNACKS,FALSE", "CHIPS,SNACKS,TRUE"));
 
   // Next week's list, pasted. The answer about MISC 4417 is still there and only the new item is new.
@@ -109,10 +109,33 @@ test("fix a list from upload to till", async ({ page, browser }) => {
   await checkPage(page);
 });
 
+test("a hot rotisserie chicken is asked about, and the page shows the law", async ({ page }) => {
+  await page.goto("/states/US");
+  await expect(page.getByRole("link", { name: /7 CFR 271.2/ }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: /H\.R\. 11270/ })).toHaveAttribute("href", /^https:\/\/www\.govinfo\.gov\//);
+  await checkPage(page);
+  await page.goto("/help");
+  await expect(page.getByRole("heading", { name: "Can SNAP buy a hot rotisserie chicken?" })).toBeVisible();
+  await checkPage(page);
+  await signUp(page);
+  await addShop(page, "Georgia");
+  await page.goto("/app/check?q=ROTISS+CHKN");
+  await expect(page.getByText("Needs a look", { exact: true })).toBeVisible();
+  await page.getByRole("radio", { name: "Yes" }).check();
+  await page.getByRole("button", { name: "Save answer" }).click();
+  await expect(page.getByText("Is it allowed for SNAP?")).toBeVisible();
+  await expect(page.getByText("signed on December 23, 2026")).toBeVisible();
+  await checkPage(page);
+  await page.getByRole("radio", { name: "Allowed", exact: true }).check();
+  await page.getByRole("button", { name: "Save answer" }).click();
+  await expect(page.getByText("SNAP allowed", { exact: true })).toBeVisible();
+  await checkPage(page);
+});
+
 test("a file we can't read says why", async ({ page }) => {
   await signUp(page);
   await addShop(page, "Ohio");
-  await page.getByLabel("Item list from your till").setInputFiles({ name: "old.csv", mimeType: "text/csv", buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]) });
+  await page.getByLabel("Item list from your register").setInputFiles({ name: "old.csv", mimeType: "text/csv", buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]) });
   await page.getByRole("button", { name: "Upload item list" }).click();
   await expect(page.getByRole("alert").filter({ hasText: ".xlsx" })).toBeVisible();
 });
@@ -149,7 +172,7 @@ test("the shelf works without scripts", async ({ browser }) => {
 
 test("on a phone the links are behind one Menu button", async ({ page }, info) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the sample shop" }).first().click();
+  await page.getByRole("button", { name: "Try the sample store" }).first().click();
   await page.waitForURL("**/app");
   for (const path of ["/", "/app"]) {
     await page.goto(path);
@@ -230,7 +253,7 @@ test("sign up, work, upload, invite, reset, export and delete", async ({ page, b
   await expect(page.getByRole("heading", { name: "Main Street" })).toBeVisible();
 
   await page.goto("/app/history");
-  await expect(page.getByText("added a shop: Main Street")).toBeVisible();
+  await expect(page.getByText("added a store: Main Street")).toBeVisible();
   await page.goto("/app/settings");
   const zip = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download everything" }).click();
@@ -243,12 +266,12 @@ test("sign up, work, upload, invite, reset, export and delete", async ({ page, b
 
 test("try the sample without an account", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the sample shop" }).first().click();
+  await page.getByRole("button", { name: "Try the sample store" }).first().click();
   await page.waitForURL("**/app");
-  await expect(page.getByText("This is a made-up shop")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Sample Corner Shop" })).toBeVisible();
-  await expect(page.getByText("In the till since")).toBeVisible();
-  for (const [path, text] of [["/app/answers", "PEACH TEA 20Z"], ["/app/history", "loaded a list into the till"]]) { await page.goto(path); await expect(page.getByText(text)).toBeVisible(); await checkPage(page); }
+  await expect(page.getByText("This is a made-up store")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sample Corner Store" })).toBeVisible();
+  await expect(page.getByText("In the register since")).toBeVisible();
+  for (const [path, text] of [["/app/answers", "PEACH TEA 20Z"], ["/app/history", "loaded a list into the register"]]) { await page.goto(path); await expect(page.getByText(text)).toBeVisible(); await checkPage(page); }
 });
 
 test("wrong password says so", async ({ page }) => {

@@ -26,7 +26,7 @@ test("windows text and its odd letters survive", async () => {
   expect(Buffer.from(await (await p.get(`/api/lists/${l.id}/file`)).arrayBuffer()).toString("latin1")).toBe(text.replace("É;N", "É;Y"));
 });
 
-test("till XML comes back as the same XML", async () => {
+test("register XML comes back as the same XML", async () => {
   const p = await signUp(), xml = '<?xml version="1.0"?>\n<Items>\n  <Item><UPC>041000000034</UPC><Description>LAYS POT CHIPS</Description><FoodStamp>N</FoodStamp></Item>\n  <Item><UPC>041000000027</UPC><Description>COCA COLA 20Z</Description><FoodStamp>Y</FoodStamp></Item>\n</Items>\n';
   const l = await listOf(p, "items.xml", { data: xml, approved: true });
   expect(await (await p.get(`/api/lists/${l.id}/file`)).text()).toBe(xml.replace("<FoodStamp>N", "<FoodStamp>#").replace("<FoodStamp>Y", "<FoodStamp>N").replace("#", "Y"));
@@ -102,7 +102,7 @@ test("the counter lookup answers, asks and remembers", async () => {
   expect((await ask("widget thing")).toldBy).toBe(p.email.split("@")[0]);
 });
 
-test("changing a shop's state checks its open lists again", async () => {
+test("changing a store's state checks its open lists again", async () => {
   const p = await signUp(), l = await listOf(p, "gum.csv", { data: "UPC,Description,SNAP\n041000000072,SNICKERS BAR,Y\n041000000010,WHT BREAD,Y\n" });
   expect(await names(p, l.id, "passing")).toEqual(["SNICKERS BAR"]);
   await p.ok("PATCH", `/api/stores/${(await storeOf(p)).id}`, { place: "VA" });
@@ -116,4 +116,35 @@ test("10,000 items are read, checked and stored in under 10 seconds", async () =
   expect((await p.ok("GET", `/api/lists/${l.id}`)).found).toBe(10_000);
   expect(took).toBeLessThan(10_000);
   console.log(`10,000 items: ${Math.round(took)} ms`);
+});
+
+const hen = "UPC,Description,Department,SNAP\n041000000034,LAYS POT CHIPS,SNACKS,N\n041000000089,ROTISS CHKN,DELI,Y\n";
+/** Puts an answer and a verdict back to how they were in December 2026, when every hot food was barred. */
+const december = (ws: string, list: string) => {
+  db().prepare("update remembered set updated_at = '2026-12-20T10:00:00.000Z' where workspace_id = ?").run(ws);
+  db().prepare("update item set answer = 'barred', bucket = 'passing' where list_id = ? and name = 'ROTISS CHKN'").run(list);
+};
+test("a list approved before the rotisserie chicken law keeps its answer, and the next list asks again", async () => {
+  const p = await signUp(), l = await listOf(p, "december.csv", { data: hen });
+  await p.ok("POST", `/api/lists/${l.id}/answers`, { items: [(await items(p, l.id, "look"))[0].id], allowed: false });
+  await p.ok("POST", `/api/lists/${l.id}/approve`);
+  december(p.ws, l.id);
+  const file = async () => (await p.get(`/api/lists/${l.id}/file`)).text(), was = await file();
+  expect(was).toContain("ROTISS CHKN,DELI,N");
+  const next = await listOf(p, "january.csv", { data: hen });
+  expect(await names(p, next.id, "look")).toEqual(["ROTISS CHKN"]);
+  await p.ok("POST", `/api/lists/${next.id}/answers`, { items: [(await items(p, next.id, "look"))[0].id], allowed: true });
+  expect([await file(), await names(p, l.id, "passing")]).toEqual([was, ["ROTISS CHKN"]]);
+  // The new answer is from after the law, so it counts from now on.
+  expect(await names(p, (await listOf(p, "february.csv", { data: hen })).id, "fine")).toEqual(["ROTISS CHKN"]);
+});
+
+test("a list that was still open when a rule changed can't be approved with the old answer", async () => {
+  const p = await signUp(), l = await listOf(p, "open.csv", { data: hen });
+  december(p.ws, l.id);
+  const no = await p.post(`/api/lists/${l.id}/approve`);
+  expect([no.status, await no.json()]).toEqual([409, expect.objectContaining({ error: "The rule for ROTISS CHKN changed after you uploaded this list. Look at it again, then approve.", code: "rule_changed" })]);
+  expect(await names(p, l.id, "look")).toEqual(["ROTISS CHKN"]);
+  expect((await p.ok("POST", `/api/lists/${l.id}/approve`)).changes).toBe(1);
+  expect(await (await p.get(`/api/lists/${l.id}/file`)).text()).toBe(hen.replace("SNACKS,N", "SNACKS,Y"));
 });

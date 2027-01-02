@@ -12,10 +12,10 @@ const archivo = localFont({
 
 // The public address is only known when the server runs.
 export const dynamic = "force-dynamic";
-const say = "Check your till's SNAP flags against the rule. Get the same item list back with the wrong flags fixed.";
+const say = "Check your register's SNAP flags against the rule. Get the same item list back with the wrong flags fixed.";
 export const generateMetadata = (): Metadata => ({
   metadataBase: new URL(env.appUrl),
-  title: { default: `${product.name}: fix the SNAP flags in your till`, template: `%s | ${product.name}` },
+  title: { default: `${product.name}: fix the SNAP flags in your register`, template: `%s | ${product.name}` },
   description: say,
   openGraph: { siteName: product.name, type: "website", description: say, images: [{ url: "/share.png", width: 1200, height: 630, alt: "SnapFlag shelf tags for seven items, each marked yes, no or look under Indiana's rule" }] },
   twitter: { card: "summary_large_image" },

@@ -20,8 +20,8 @@ export const product = {
   /** What a new workspace gets during its trial, and what a sample workspace gets. */
   trial: { id: "trial", name: "Free trial", monthly: 0, currency: "USD", limits: { members: 5, storageMb: 200, stores: 2 } } as Plan,
   plans: [
-    { id: "solo", name: "One shop", monthly: 29, currency: "USD", stripePriceEnv: "STRIPE_PRICE_SOLO", limits: { members: 3, storageMb: 1000, stores: 1 } },
-    { id: "team", name: "Up to 10 shops", monthly: 99, currency: "USD", stripePriceEnv: "STRIPE_PRICE_TEAM", limits: { members: 25, storageMb: 10000, stores: 10 } },
+    { id: "solo", name: "One store", monthly: 29, currency: "USD", stripePriceEnv: "STRIPE_PRICE_SOLO", limits: { members: 3, storageMb: 1000, stores: 1 } },
+    { id: "team", name: "Up to 10 stores", monthly: 99, currency: "USD", stripePriceEnv: "STRIPE_PRICE_TEAM", limits: { members: 25, storageMb: 10000, stores: 10 } },
   ] as Plan[],
   uploads: {
     maxMb: 20,

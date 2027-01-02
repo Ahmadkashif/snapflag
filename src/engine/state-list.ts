@@ -4,7 +4,7 @@ import { parseCsv } from "./table.ts";
 export type ListRow = { code: string; name: string; /** What was wrong with the published code, in plain words. */ mended?: string };
 
 /**
- * Reads Oklahoma's published barcode list. The column a shop would match against is damaged for most rows:
+ * Reads Oklahoma's published barcode list. The column a store would match against is damaged for most rows:
  * rows without a category have lost the check digit, and some long codes have lost their first digit.
  * The "gtin" column is right where it is filled in.
  */

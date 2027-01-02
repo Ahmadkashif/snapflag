@@ -37,7 +37,7 @@ export const MAX_ROWS = 60_000;
 const LIST_TYPES = ["text/csv", "text/plain", "application/xml", "text/xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"];
 
 const Place = z.string().regex(/^[A-Z]{2}$/, "Choose a state");
-export const NewStore = z.object({ name: z.string().trim().min(1, "Give the shop a name").max(100), place: Place });
+export const NewStore = z.object({ name: z.string().trim().min(1, "Give the store a name").max(100), place: Place });
 export const StoreChange = NewStore.partial();
 const col = z.number().int().min(0).max(500).optional();
 export const Mapping = z.object({
@@ -53,7 +53,7 @@ export const Telling = z.object({
 export const Told = z.intersection(z.object({ items: z.array(z.string().max(64)).max(2000).optional(), group: z.string().max(300).optional() }), Telling);
 export const Choice = z.object({ items: z.array(z.string().max(64)).min(1).max(2000), skip: z.boolean() });
 
-/** The rules for a shop's state today, or a clear no. */
+/** The rules for a store's state today, or a clear no. */
 export function rulesFor(ws: { id: string }, code: string): Place {
   const p = placeFor(code, today(ws));
   if (!p.ok) throw new Oops(400, `We don't cover ${p.name} yet: ${p.why}`, "not_covered");
@@ -69,8 +69,8 @@ export function keyOf(barcode: string, name: string, style: ItemList["style"]): 
 }
 
 const hasList = (place: Place) => !!place.sources.list && sources().some((s) => s.id === place.id);
-export const answerOf = (r: Pick<Remembered, "kind" | "facts" | "allowed"> | undefined): Answer | undefined =>
-  r && { kind: r.kind ?? undefined, facts: JSON.parse(r.facts) as Facts, allowed: r.allowed === null ? undefined : !!r.allowed };
+export const answerOf = (r: Pick<Remembered, "kind" | "facts" | "allowed" | "updated_at"> | undefined): Answer | undefined =>
+  r && { kind: r.kind ?? undefined, facts: JSON.parse(r.facts) as Facts, allowed: r.allowed === null ? undefined : !!r.allowed, on: r.updated_at.slice(0, 10) };
 
 /** Everything we know about one item, put to the rule. */
 export function check(item: Item, code: string | undefined, place: Place, told?: Answer, listLoaded = hasList(place)): Verdict {
@@ -117,7 +117,7 @@ export function checkList(ws: Shop, list: ItemList, map: z.infer<typeof Mapping>
   if (used.some((i) => i >= file.header.length)) throw new Oops(400, "That column is not in the file.");
   if (new Set(used).size !== used.length) throw new Oops(400, "Each column can only be used once.");
   if (map.yes.trim() === map.no.trim()) throw new Oops(400, "The words for yes and no must be different.");
-  const store = ws.data.get<Store>("store", list.store_id, "That shop"), place = rulesFor(ws, store.place);
+  const store = ws.data.get<Store>("store", list.store_id, "That store"), place = rulesFor(ws, store.place);
   const style = listStyle(c.barcode === undefined ? [] : file.rows.map((r) => r[c.barcode!]));
   const locked = c.flag === undefined ? undefined : file.locked(c.flag);
   const told = rememberedFor(ws.id, store.place), loaded = hasList(place);
@@ -221,19 +221,22 @@ export function findItems(workspaceId: string, listId: string, { show = "", q = 
   };
 }
 
-type Ready = { rows: ItemRow[]; told: Map<string, Remembered> };
+type Ready = { rows: ItemRow[]; told: Map<string, Remembered>; place: Place };
 function readyToApprove(ws: Shop, list: ItemList): Ready {
   if (list.status !== "checked") throw new Oops(409, list.status === "approved" ? "This list is already approved." : "Check the columns first.");
   const place = rulesFor(ws, ws.data.get<Store>("store", list.store_id).place);
   const rows = db().prepare("select * from item where workspace_id = ? and list_id = ? and bucket in ('refused', 'passing', 'unset') and skip = 0 order by row").all(ws.id, list.id) as ItemRow[];
   if (!rows.length) throw new Oops(409, "There is nothing to change in this list.");
-  return { rows, told: rememberedFor(ws.id, place.id) };
+  return { rows, told: rememberedFor(ws.id, place.id), place };
 }
 const wordFor = (list: ItemList, i: ItemRow) => (newFlag(i.flag === null ? undefined : !!i.flag, i.answer) ? list.yes_word : list.no_word);
 
 /** Keeps the finished file, then writes the approved changes down with the official words as they are today, and locks the list. */
 export async function approve(ws: Shop, list: ItemList): Promise<{ changes: number }> {
-  const { rows } = readyToApprove(ws, list), round = list.round + 1;
+  const { rows, told, place } = readyToApprove(ws, list), round = list.round + 1;
+  // The rules may have changed since this list was checked. Nobody approves an answer that we would not give today.
+  const loaded = hasList(place), moved = rows.filter((i) => check(i, i.code ?? undefined, place, answerOf(told.get(i.key)), loaded).answer !== i.answer);
+  if (moved.length) { recheck(ws, place, moved.map((i) => i.key)); throw new Oops(409, `The rule for ${moved.length === 1 ? moved[0].name : `${moved.length} items`} changed after you uploaded this list. Look at it again, then approve.`, "rule_changed"); }
   const made = buildFile(ws.id, list, rows.map((i) => ({ row: i.row, after: wordFor(list, i) })));
   const kept = await storeFile(ws, made);
   try {
@@ -275,7 +278,7 @@ export const changesOf = (workspaceId: string, list: Pick<ItemList, "id" | "roun
   db().prepare("select * from change where workspace_id = ? and list_id = ? and round = ? order by row").all(workspaceId, list.id, list.round) as Change[];
 
 type Made = { bytes: Uint8Array<ArrayBuffer>; name: string; encoding: Encoding };
-/** The shop's own file with only the approved cells changed. Without a SNAP column, a new three-column file. Text is still in UTF-8 here. */
+/** The store's own file with only the approved cells changed. Without a SNAP column, a new three-column file. Text is still in UTF-8 here. */
 function buildFile(workspaceId: string, list: ItemList, changes: { row: number; after: string }[]): Made {
   const c = JSON.parse(list.columns) as Columns, base = list.name.replace(/\.[^.]{1,5}$/, "");
   if (c.flag === undefined) {

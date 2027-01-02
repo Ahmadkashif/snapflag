@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-export const metadata: Metadata = { title: "Open data", description: "The open data SnapFlag uses, its licence, and how to make the same extract yourself." };
+export const metadata: Metadata = { title: "Open data", description: "The open data SnapFlag uses, its license, and how to make the same extract yourself." };
 export default function Page() {
   return (
     <div className="text">
@@ -12,7 +12,7 @@ export default function Page() {
         <li>Keep rows sold in the United States that have a name, a barcode of 7 to 14 digits, and ingredients, a category or a sugar figure. Write the code with 14 digits.</li>
         <li>Keep these fields: code, product name, brands, quantity, categories, labels, ingredients text, serving size, sugars, added sugars, caffeine, last changed.</li>
       </ol>
-      <p>We cut very long texts short. That is all we change. If you want our copy of the extract or the script that makes it, <Link href="/contact">ask us</Link> and we will send it. You may use it under the same licence.</p>
+      <p>We cut very long texts short. That is all we change. If you want our copy of the extract or the script that makes it, <Link href="/contact">ask us</Link> and we will send it. You may use it under the same license.</p>
       <h2>If a label is wrong</h2>
       <p>Correct it at Open Food Facts, so everybody gets the fix. In your own list, answer the question from the package. Your answer wins over the label on record.</p>
       <h2>Your data stays out of it</h2>

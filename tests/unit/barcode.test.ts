@@ -8,7 +8,7 @@ test("check digits and short codes", () => {
   expect(expandUpcE("04252614")).toBe("042100005264");
   expect(expandUpcE("04252615")).toBeUndefined();
 });
-test("the same product, however the till writes it", () => {
+test("the same product, however the register writes it", () => {
   const forms = ["036000291452", "36000291452", "00036000291452", "0036000291452", "3600029145", "03600029145", "3.6000291452E+10", " 036000-291452"];
   for (const f of forms) expect(readBarcode(f).forms, f).toContain("00036000291452");
   expect(readBarcode("4011").forms).toEqual([]);

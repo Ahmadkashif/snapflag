@@ -60,11 +60,11 @@ export default async function Page({ params, searchParams }: PageProps<"/app/lis
       {approved ? (
         <section className="act" aria-labelledby="done">
           <h2 id="done">{count(changes.length)} {changes.length === 1 ? "change" : "changes"} approved</h2>
-          <p>{list.approved_by} approved on {day(list.approved_on!)}. {list.loaded_at ? `${list.loaded_by} loaded it into the till on ${day(list.loaded_on!)}.` : "Load the file into your till, then scan a few changed items with SNAP to check."}</p>
+          <p>{list.approved_by} approved on {day(list.approved_on!)}. {list.loaded_at ? `${list.loaded_by} loaded it into the register on ${day(list.loaded_on!)}.` : "Load the file into your register, then scan a few changed items with SNAP to check."}</p>
           {t.look > 0 && <p>{items(t.look)} still {t.look === 1 ? "needs" : "need"} a look and {t.look === 1 ? "keeps its" : "keep their"} old flag in this file. Reopen the list to answer.</p>}
           {t.locked > 0 && <p>{items(t.locked)} can&apos;t be changed in the file{list.locked_why && `: ${list.locked_why}`} Key those in from the printed list.</p>}
           <p className="row"><a className="button" href={`/api/lists/${id}/file`} download>Download the fixed file</a> <Link className="button quiet" href={`/app/lists/${id}/print`}>Printed list</Link> <a className="button quiet" href={`/api/lists/${id}/record`} download>Download the record</a></p>
-          <h3>Send it to your till dealer</h3>
+          <h3>Send it to your register dealer</h3>
           <p>Anyone with this link can see these changes and download the file. Nothing else.</p>
           <div className="quiet-row"><ShareLink kind="item_list" id={id} link={getShare(ws, "item_list", id)} /></div>
           {ws.role === "owner" && <><h3>Change something</h3><div className="quiet-row"><Do path={`/api/lists/${id}/approve`} method="DELETE" confirm="Reopen this list? The record and the file of this approval stay.">Reopen list</Do></div></>}
@@ -73,7 +73,7 @@ export default async function Page({ params, searchParams }: PageProps<"/app/lis
         <section className="act" aria-labelledby="todo">
           <h2 id="todo">{toChange ? `${count(toChange)} ${toChange === 1 ? "flag" : "flags"} to change` : t.look ? "Answer the open questions" : "Every flag agrees with the rule"}</h2>
           {t.look > 0 && <p>{items(t.look)} still {t.look === 1 ? "needs" : "need"} a look. {t.look === 1 ? "It keeps its" : "They keep their"} flag until you answer.</p>}
-          {t.refusedSales !== undefined && t.refused > 0 && <p>The {items(t.refused)} your till wrongly refuses sold <b>{dollars(t.refusedSales)}</b> in the period of your file. That is the total of your own sales column, however shoppers paid. It is not a loss.</p>}
+          {t.refusedSales !== undefined && t.refused > 0 && <p>The {items(t.refused)} your register wrongly refuses sold <b>{dollars(t.refusedSales)}</b> in the period of your file. That is the total of your own sales column, however shoppers paid. It is not a loss.</p>}
           {toChange > 0 && (ws.role === "owner"
             ? <><p>Look through the lists below first. Untick anything you don&apos;t want to change. Your name goes on the record.</p><Do path={`/api/lists/${id}/approve`} confirm={`Approve ${count(toChange)} ${toChange === 1 ? "change" : "changes"} as ${ws.userName}?`}>Approve changes</Do></>
             : <p>An owner has to approve the changes before the fixed file can be downloaded.</p>)}
@@ -129,7 +129,7 @@ function Item({ i, list, open }: { i: ItemRow; list: ItemList; open: boolean }) 
         <p className="tag-name">{i.name || "(no name)"}</p>
         <p className="item-meta">{[i.barcode, i.department, i.sold !== null && `${dollars(i.sold)} sold`].filter(Boolean).join(", ")}{!!i.fresh && <b className="new">New</b>}{!!i.locked && change && <b className="new">Key in by hand</b>}</p>
       </div>
-      <p className="item-flag">Till says {flag}{change && <><span aria-hidden="true"> ▸ </span><span className="sr">, change to </span><b>{i.answer === "allowed" ? "Yes" : "No"}</b></>}</p>
+      <p className="item-flag">Register says {flag}{change && <><span aria-hidden="true"> ▸ </span><span className="sr">, change to </span><b>{i.answer === "allowed" ? "Yes" : "No"}</b></>}</p>
       <Badge answer={v.answer} />
       <details><summary>Why<span className="sr"> for {i.name}</span></summary>
         <Why v={v} />

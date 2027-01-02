@@ -51,7 +51,7 @@ export default async function Page() {
       <section aria-labelledby="plan">
         <h2 id="plan">Plan</h2>
         <p>{s.plan.name}{s.state === "trial" && s.billing && ` until ${day(dayOf(ws, s.trialEndsAt))}`}{s.state === "ended" && ", ended"}</p>
-        <ul>{usage(ws.id).map((u) => <li key={u.name}>{({ storageMb: "Stored lists, MB", stores: "Shops", members: "People" })[u.name] ?? u.name}: {Math.ceil(u.used)} of {u.max}</li>)}</ul>
+        <ul>{usage(ws.id).map((u) => <li key={u.name}>{({ storageMb: "Stored lists, MB", stores: "Stores", members: "People" })[u.name] ?? u.name}: {Math.ceil(u.used)} of {u.max}</li>)}</ul>
         {!s.billing && <p>Payments are not switched on yet. The free trial goes on until they are.</p>}
         {owner && s.billing && (s.state === "paid"
           ? <Do path="/api/billing/portal" then="url">Change plan or card</Do>

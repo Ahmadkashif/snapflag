@@ -2,7 +2,7 @@
 
 ![SnapFlag](brand/logo.svg)
 
-SnapFlag checks the SNAP (food stamp) flags in a small shop's till. The owner uploads the till's item list. SnapFlag shows which allowed food is refused, which barred food goes through, and what someone must check on the package. The owner approves, and gets the same file back with only the SNAP column changed.
+SnapFlag checks the SNAP (food stamp) flags in a small store's register. The owner uploads the register's item list. SnapFlag shows which allowed food is refused, which barred food goes through, and what someone must check on the package. The owner approves, and gets the same file back with only the SNAP column changed.
 
 ![A checked list](docs/screenshots/main.png)
 
@@ -23,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-Then open http://127.0.0.1:5230. "Try the sample shop" needs no account and no settings. `npm run seed` makes an account with the sample shop in it and prints the password. Settings are in `.env.example`; all are optional on your own computer.
+Then open http://127.0.0.1:5230. "Try the sample store" needs no account and no settings. `npm run seed` makes an account with the sample store in it and prints the password. Settings are in `.env.example`; all are optional on your own computer.
 
 ### Barcode labels and Oklahoma's list
 
@@ -37,7 +37,7 @@ It downloads the Open Food Facts export (about 1.6 GB) and Oklahoma's published 
 
 ## How it decides
 
-1. **What is it?** An answer the shop gave before comes first. Then the item's name. If the name says nothing, the barcode's label data, then the department. If the name and the department disagree, a person is asked. A barcode on the state's own list is barred whatever the name says.
+1. **What is it?** An answer the store gave before comes first. Then the item's name. If the name says nothing, the barcode's label data, then the department. If the name and the department disagree, a person is asked. A barcode on the state's own list is barred whatever the name says.
 2. **What does the rule need to know?** Each state's definition is written out as conditions, such as "contains flour" or "over 50% juice" (`src/engine/places.ts`), with the official words, the link and the date.
 3. **Do we know it?** If a fact the rule needs is missing, the answer is "needs a look", with the question to answer. It doesn't say "allowed" when it knows that a fact is missing. It can still misread a name: see the numbers below.
 
@@ -52,7 +52,7 @@ Measured on December 31, 2026. All numbers, and how to repeat them, are in `eval
 | Switching SNAP off for the whole drinks department | In Florida 74.7% of 12,202 drinks are still allowed, so this refuses three in four by mistake. In Oklahoma, 30.7% |
 | Matching Oklahoma's list as published | 17,985 of its 30,088 codes are damaged. As published it matches 3,942 of 830,601 US product barcodes. After our mending, 10,661 |
 
-| Reading the name alone, barred items from Oklahoma's list, test half | Short till names (5,593) | Full names (8,601) |
+| Reading the name alone, barred items from Oklahoma's list, test half | Short register names (5,593) | Full names (8,601) |
 |---|---|---|
 | Barred | 59.9% | 62.2% |
 | Needs a look | 38.9% | 35.7% |
@@ -62,20 +62,20 @@ Measured on December 31, 2026. All numbers, and how to repeat them, are in `eval
 
 Of 4,997 ordinary groceries, 73.2% were allowed from the name alone, 26.3% needed a look and 0.5% were wrongly barred. This set was used while building, so expect a little worse.
 
-In the 34 places with only the federal rule, 77.6% of those groceries were allowed, 22.3% needed a look and 2 were wrongly barred.
+Under the federal rule alone, 77.6% of those groceries were allowed, 22.4% needed a look and 1 was wrongly barred.
 
 Uploading, checking and saving 10,000 items took 2.4 seconds on the build machine.
 
 ## Limits
 
-- We have not tested files exported by real shops. We tested CSV, Excel and XML files we made, one of them in the layout a till maker publishes.
+- We have not tested files exported by real stores. We tested CSV, Excel and XML files we made, one of them in the layout a register maker publishes.
 - State rules change, and some are in court. Someone must reread them every month. Each answer shows the date we read the rule.
-- It is not legal advice. The shop stays responsible for its flags.
+- It is not legal advice. The store stays responsible for its flags.
 
 ## Tests
 
 ```sh
-npm test                                  # engine, API, one shop can't see another's data
+npm test                                  # engine, API, one store can't see another's data
 npm run typecheck
 npx playwright install chromium           # once
 npm run test:e2e                          # the full journey, laptop and 360 px phone, with axe
@@ -101,7 +101,7 @@ Both are off until you add keys. Without Stripe keys the product offers a free t
 | | |
 |---|---|
 | `src/engine/` | Rules, name reading, file reading and writing. No web code |
-| `src/product/` | Lists, answers, approvals, the sample shop |
+| `src/product/` | Lists, answers, approvals, the sample store |
 | `src/app/` | Website, signed-in screens, API |
 | `src/server/` | Accounts, workspaces, files, billing, email |
 | `brand/`, `docs/` | Logo and brand page, market page, screenshots |
