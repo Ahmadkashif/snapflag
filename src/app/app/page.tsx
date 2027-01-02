@@ -8,21 +8,21 @@ import { pageWorkspace } from "@/server/page";
 import { stateName } from "@/ui/states";
 import { StateSelect } from "@/ui/state-select";
 import { day } from "@/ui/verdict";
-import { dayOf } from "@/server/zone";
+import { dayOf, today } from "@/server/zone";
 
 export const metadata: Metadata = { title: "Your lists" };
-const Place = ({ id, value }: { id: string; value?: string }) => (
-  <p data-part="field"><label htmlFor={id}>State</label><StateSelect id={id} value={value} /><small>Not on the list? <Link href="/states">See why</Link>.</small></p>
+const Place = ({ id, value, today }: { id: string; value?: string; today: string }) => (
+  <p data-part="field"><label htmlFor={id}>State</label><StateSelect id={id} value={value} today={today} /><small>Not on the list? <Link href="/states">See why</Link>.</small></p>
 );
 
 export default async function Page() {
-  const ws = await pageWorkspace();
+  const ws = await pageWorkspace(), now = today(ws);
   const stores = ws.data.list<Store>("store"), lists = ws.data.list<ItemList>("item_list", { desc: true });
   if (!stores.length) return (
     <div className="narrow">
-      <h1>Add your shop</h1>
-      <p>The state decides which rule we check against. Next, you upload the item list from your till.</p>
-      <StoreForm><Place id="place" /></StoreForm>
+      <h1>Add your store</h1>
+      <p>The state decides which rule we check against. Next, you upload the item list from your register.</p>
+      <StoreForm><Place id="place" today={now} /></StoreForm>
     </div>
   );
   return (
@@ -41,20 +41,20 @@ export default async function Page() {
                   <li key={l.id}>
                     <Link href={`/app/lists/${l.id}`}><b>{l.name}</b></Link>
                     <span>{l.item_count.toLocaleString("en-US")} items, added {day(dayOf(ws, l.created_at))}{l.created_by && ` by ${l.created_by}`}</span>
-                    <span>{l.status === "mapping" ? "Next: confirm the columns" : l.status === "approved" ? `Approved by ${l.approved_by}, ${day(l.approved_on!)}${l.loaded_at ? `. In the till since ${day(l.loaded_on!)}` : ""}` : t && `${t.refused + t.passing + t.unset - t.skipped} to change, ${t.look} need a look`}</span>
+                    <span>{l.status === "mapping" ? "Next: confirm the columns" : l.status === "approved" ? `Approved by ${l.approved_by}, ${day(l.approved_on!)}${l.loaded_at ? `. In the register since ${day(l.loaded_on!)}` : ""}` : t && `${t.refused + t.passing + t.unset - t.skipped} to change, ${t.look} need a look`}</span>
                   </li>
                 );
               })}</ul>
-              : <p>No list yet. Export the item list from your till, then upload it here. <Link href="/how-it-works">Where to find it</Link></p>}
+              : <p>No list yet. Export the item list from your register, then upload it here. <Link href="/how-it-works">Where to find it</Link></p>}
             <details open={!mine.length}><summary>Add a list</summary><ListForm store={s.id} first={!mine.length} /></details>
-            <details><summary>Change or delete this shop</summary>
-              <StoreForm store={s}><Place id={`p-${s.id}`} value={s.place} /></StoreForm>
-              {ws.role === "owner" && <Do path={`/api/stores/${s.id}`} method="DELETE" confirm={`Delete ${s.name} with all its lists? This can't be undone.`}>Delete shop</Do>}
+            <details><summary>Change or delete this store</summary>
+              <StoreForm store={s}><Place id={`p-${s.id}`} value={s.place} today={now} /></StoreForm>
+              {ws.role === "owner" && <Do path={`/api/stores/${s.id}`} method="DELETE" confirm={`Delete ${s.name} with all its lists? This can't be undone.`}>Delete store</Do>}
             </details>
           </section>
         );
       })}
-      <details className="shop"><summary>Add another shop</summary><StoreForm><Place id="place" /></StoreForm></details>
+      <details className="shop"><summary>Add another store</summary><StoreForm><Place id="place" today={now} /></StoreForm></details>
     </>
   );
 }

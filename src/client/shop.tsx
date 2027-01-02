@@ -8,8 +8,8 @@ const reload = () => window.location.reload();
 
 export function StoreForm({ store, children }: { store?: { id: string; name: string }; children: ReactNode }) {
   return (
-    <Form button={store ? "Save shop" : "Add shop"} done={reload} action={async (v) => { await send(store ? `/api/stores/${store.id}` : "/api/stores", { name: v.name, place: v.place }, store ? "PATCH" : "POST"); }}>
-      <Field label="Shop name" name="name" defaultValue={store?.name} maxLength={100} autoComplete="off" />
+    <Form button={store ? "Save store" : "Add store"} done={reload} action={async (v) => { await send(store ? `/api/stores/${store.id}` : "/api/stores", { name: v.name, place: v.place }, store ? "PATCH" : "POST"); }}>
+      <Field label="Store name" name="name" defaultValue={store?.name} maxLength={100} autoComplete="off" />
       {children}
     </Form>
   );
@@ -27,7 +27,7 @@ export function ListForm({ store, first }: { store: string; first: boolean }) {
     }}>
       {paste
         ? <p data-part="field"><label htmlFor={id}>Paste rows, with the column titles on top</label><textarea id={id} name="text" required rows={7} spellCheck={false} /><small>Copy the cells from your spreadsheet and paste them here.</small></p>
-        : <Field label="Item list from your till" name="file" type="file" accept=".csv,.txt,.tsv,.xlsx,.xml" hint="CSV, Excel (.xlsx) or XML, up to 20 MB." />}
+        : <Field label="Item list from your register" name="file" type="file" accept=".csv,.txt,.tsv,.xlsx,.xml" hint="CSV, Excel (.xlsx) or XML, up to 20 MB." />}
       <button type="button" className="link" onClick={() => setPaste(!paste)}>{paste ? "Choose a file instead" : "Paste rows instead"}</button>
     </Form>
   );
@@ -176,8 +176,8 @@ export function Keep({ list, id, name, skip }: { list: string; id: string; name:
 
 export function LoadedForm({ token }: { token: string }) {
   return (
-    <Form button="It is in the till" done={reload} action={async (v) => { await send(`/api/shared/${token}`, { by: v.by }); }}>
-      <Field label="Your name" name="by" maxLength={100} autoComplete="name" hint="Press this after you load the file, so the shop knows." />
+    <Form button="It is in the register" done={reload} action={async (v) => { await send(`/api/shared/${token}`, { by: v.by }); }}>
+      <Field label="Your name" name="by" maxLength={100} autoComplete="name" hint="Press this after you load the file, so the store knows." />
     </Form>
   );
 }

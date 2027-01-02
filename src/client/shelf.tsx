@@ -50,7 +50,7 @@ export function Shelf({ tags, words: given, own, others, start, typed, refused, 
           <li key={t.name}><button type="button" className="tag" aria-pressed={picked === i} onClick={() => setPicked(i)}><span className="tag-name">{t.name}</span><Flag seen={t.seen[id]} /></button></li>
         ))}
         <li className="tag blank">
-          <label htmlFor="item">Your item, the way your till prints it</label>
+          <label htmlFor="item">Your item, the way your register prints it</label>
           <input id="item" name="item" required maxLength={100} defaultValue={typed?.name} placeholder="SNICKERS BAR" autoComplete="off" />
           <button type="submit" disabled={busy}>Check</button>
           {mine && <button type="button" className="mine" aria-pressed={picked === -1} onClick={() => setPicked(-1)}><span className="sr">{mine.name} </span><Flag seen={mine.seen[id]} /></button>}

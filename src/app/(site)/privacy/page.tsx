@@ -11,7 +11,7 @@ export default function Page() {
       <h2>What we store</h2>
       <ul>
         <li><strong>Your account:</strong> name, email address and a scrambled password.</li>
-        <li><strong>Your shop&apos;s data:</strong> shop names, states, the item lists you upload, sales columns in them, your answers, and a record of who changed what.</li>
+        <li><strong>Your store&apos;s data:</strong> store names, states, the item lists you upload, sales columns in them, your answers, and a record of who changed what.</li>
         <li><strong>Safety records:</strong> your sign-in sessions with internet address and browser type, and short-lived counts that stop abuse.</li>
         <li><strong>Messages</strong> you send us through the contact form.</li>
       </ul>
@@ -25,7 +25,7 @@ export default function Page() {
       <h2>Links you share</h2>
       <p>Anyone with a share link can see that one approved list and download its file until the link ends or you switch it off.</p>
       <h2>How long we keep it</h2>
-      <p>Until you delete it. A sample shop is deleted after 24 hours. Backups are replaced over time.</p>
+      <p>Until you delete it. A sample store is deleted after 24 hours. Backups are replaced over time.</p>
       <h2>Your choices</h2>
       <p>You can download or delete a list, a workspace or your account yourself. For anything else about your data, <Link href="/contact">write to us</Link>.</p>
       <p>{product.name}</p>

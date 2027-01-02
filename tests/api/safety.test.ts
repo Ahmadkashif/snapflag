@@ -50,7 +50,7 @@ test("a downloaded file can't run in our site, and an odd name does no harm", as
 test("bad input gets a clear answer", async () => {
   const p = await signUp();
   const res = await p.post("/api/stores", { name: "", place: "IN" });
-  expect([res.status, (await res.json()).error]).toEqual([400, "name: Give the shop a name"]);
+  expect([res.status, (await res.json()).error]).toEqual([400, "name: Give the store a name"]);
   expect((await p.post("/api/stores", { name: "x'); drop table store; --", place: "IN" })).status).toBe(200);
   expect(db().prepare("select count(*) n from store").get()).toEqual({ n: 1 });
 });

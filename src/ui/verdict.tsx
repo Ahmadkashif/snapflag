@@ -10,6 +10,7 @@ export function Words({ s }: { s: Source }) {
     <figure className="words">
       <blockquote>{s.words}</blockquote>
       <figcaption><a href={s.url} rel="noreferrer" target="_blank">{s.title}</a>. We read it on {day(s.read)}.</figcaption>
+      {s.also && <><p>{s.also.say}</p><blockquote>{s.also.words}</blockquote><p className="from"><a href={s.also.url} rel="noreferrer" target="_blank">{s.also.title}</a>. We read it on {day(s.also.read)}.</p></>}
     </figure>
   );
 }

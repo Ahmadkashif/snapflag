@@ -5,7 +5,7 @@ import { csvCell, parseCsv, splice } from "./table.ts";
 export class BadFile extends Error {}
 export type Encoding = "utf-8" | "windows-1252" | "utf-16le";
 export type Format = "csv" | "xlsx" | "xml";
-/** A till's item list, whatever file it came in, with a way to write one column back. */
+/** A register's item list, whatever file it came in, with a way to write one column back. */
 export type Opened = {
   format: Format; encoding: Encoding; header: string[]; hasHeader: boolean; rows: string[][];
   /** Rows whose value in this column can't be changed, and why. */
@@ -59,7 +59,7 @@ export function openFile(bytes: Uint8Array, name = ""): Opened {
     }
     if (bytes[0] === 0xd0 && bytes[1] === 0xcf) throw new BadFile("This is the old Excel format (.xls). Open it in Excel, save it as .xlsx or CSV, and upload that.");
     const { text, encoding } = decode(bytes);
-    if (text.includes("\0")) throw new BadFile("This file is not a list we can read. Export the item list from your till as CSV, Excel or XML.");
+    if (text.includes("\0")) throw new BadFile("This file is not a list we can read. Export the item list from your register as CSV, Excel or XML.");
     if (/^\ufeff?\s*</.test(text)) {
       const x = readXml(text);
       return {

@@ -2,7 +2,7 @@ import { type ItemList, recheck, removeList, rulesFor, type Store, StoreChange }
 import { api } from "@/server/api";
 
 export const PATCH = api(async ({ ws, params, body }) => {
-  const old = ws.data.get<Store>("store", params.id, "That shop");
+  const old = ws.data.get<Store>("store", params.id, "That store");
   const change = await body(StoreChange);
   const place = rulesFor(ws, change.place ?? old.place);
   const store = ws.data.update<Store>("store", old.id, change);
@@ -12,7 +12,7 @@ export const PATCH = api(async ({ ws, params, body }) => {
 });
 
 export const DELETE = api(({ ws, params }) => {
-  const store = ws.data.get<Store>("store", params.id, "That shop");
+  const store = ws.data.get<Store>("store", params.id, "That store");
   for (const l of ws.data.list<ItemList>("item_list", { where: { store_id: store.id } })) removeList(ws, l.id);
   ws.data.remove("store", store.id);
   ws.record("shop.deleted", store.name);

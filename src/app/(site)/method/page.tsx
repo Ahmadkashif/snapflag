@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { judge } from "@/engine/judge";
-import { covered, placeFor } from "@/engine/places";
+import { covered, placeFor, statesOn } from "@/engine/places";
 import { spell } from "@/engine/reader";
 import { kinds } from "@/engine/facts";
 import { sources } from "@/server/reference";
+import { inWords } from "@/ui/states";
 import { day } from "@/ui/verdict";
 export const metadata: Metadata = { title: "Method and accuracy", description: "How SnapFlag reads an item name and a state rule, how often it was right on Oklahoma's official list, and what it can't do." };
 const name = "HRSH KIT KAT KS";
 const byState: [string, string, string, string, string][] = [["Florida", "74.7%", "22.2%", "1.4%", "93.9%"], ["Idaho", "47.0%", "37.3%", "10.6%", "85.9%"], ["Indiana", "43.3%", "51.0%", "0.0%", "100.0%"], ["Montana", "46.6%", "23.5%", "3.0%", "92.8%"], ["Oklahoma", "30.7%", "36.9%", "0.0%", "100.0%"], ["Virginia", "72.7%", "23.4%", "100.0%", "0.0%"]];
 /** The kept-aside half of Oklahoma's list, scored once. From eval/RESULTS.md. */
-const scored: [string, string, number, number, number, number][] = [["Short, till style", "5,593", 59.9, 38.9, 1.1, 64], ["Full names", "8,601", 62.2, 35.7, 2.1, 178]];
+const scored: [string, string, number, number, number, number][] = [["Short, register style", "5,593", 59.9, 38.9, 1.1, 64], ["Full names", "8,601", 62.2, 35.7, 2.1, 178]];
 
 export default function Page() {
-  const loaded = sources(), answers = ["IN", "ID"].map((c) => { const p = placeFor(c); return p.ok ? { place: p.place, v: judge({ name }, p.place) } : undefined; }).filter((x) => x !== undefined);
+  const refused = inWords(statesOn().refused.length), loaded = sources(), answers = ["IN", "ID"].map((c) => { const p = placeFor(c); return p.ok ? { place: p.place, v: judge({ name }, p.place) } : undefined; }).filter((x) => x !== undefined);
   const first = answers[0].v;
   return (
     <>
@@ -22,7 +23,7 @@ export default function Page() {
       <section className="taken" aria-labelledby="taken">
         <h2 id="taken">One name, taken apart</h2>
         <ol>
-          <li><p className="taken-big">{name}</p><p>The name as the till prints it.</p></li>
+          <li><p className="taken-big">{name}</p><p>The name as the register prints it.</p></li>
           <li><p className="taken-big">{spell(name)}</p><p>Short forms written out.</p></li>
           <li><p className="taken-big">{first.kind && kinds[first.kind].name}</p><p>What it is: {first.because}. Your own answer comes first, then the name, then the label on record, then your department.</p></li>
           <li><p className="taken-big">Has flour: {first.facts.flour ? "yes" : "no"}</p><p>Each state&apos;s definition is written down as plain tests like this one. If a test needs something we don&apos;t know, we ask. We don&apos;t guess that it is allowed.</p></li>
@@ -32,7 +33,7 @@ export default function Page() {
       </section>
 
       <section className="score" aria-labelledby="score">
-        <div><h2 id="score">We aimed for under 1% wrongly allowed. We missed it.</h2><p>About 1 in 90 barred items with a till-style name is still called allowed. So look over drinks and candy before you approve.</p></div>
+        <div><h2 id="score">We aimed for under 1% wrongly allowed. We missed it.</h2><p>About 1 in 90 barred items with a register-style name is still called allowed. So look over drinks and candy before you approve.</p></div>
         <div>
           {scored.map(([what, n, barred, look, wrong, items]) => (
             <figure key={what}><figcaption><b>{what}</b>, {n} barred items</figcaption>
@@ -45,7 +46,7 @@ export default function Page() {
         <div className="score-notes">
           <p>Oklahoma publishes a list of products SNAP can&apos;t buy there. We hid the list from the engine and gave it only the names. Half of the list was kept aside and run once, at the end.</p>
           <p>Some of the misses are items the state&apos;s own page allows but its list bars. We count those as misses too. About 200 rows were seen before the list was split, so a few test items may not be fully unseen.</p>
-          <p>On 4,997 ordinary groceries, 73.2% were called allowed, 26.3% needed a look and 0.5% were wrongly barred. We used that set while building, so expect real lists to do a little worse. Under the federal rule alone, 77.6% of the same groceries were allowed and 22.3% needed a look.</p>
+          <p>On 4,997 ordinary groceries, 73.2% were called allowed, 26.3% needed a look and 0.5% were wrongly barred. We used that set while building, so expect real lists to do a little worse. Under the federal rule alone, 77.6% of the same groceries were allowed and 22.4% needed a look.</p>
         </div>
       </section>
 
@@ -71,10 +72,10 @@ export default function Page() {
       <section className="cant" aria-labelledby="cant">
         <h2 id="cant">What it can&apos;t do</h2>
         <ul>
-          <li><b>See the package.</b> Recipes change, and names on tills are short.</li>
+          <li><b>See the package.</b> Recipes change, and names on registers are short.</li>
           <li><b>Settle what a state has not written down.</b> We show those points on each <Link href="/states">state&apos;s page</Link>.</li>
           <li><b>Prove itself outside Oklahoma.</b> No other state list was available to test against. There we checked the examples each state prints: none got the opposite answer.</li>
-          <li><b>Cover every state.</b> It covers six states with their own limits, and the federal rule elsewhere. Eleven states are refused for now.</li>
+          <li><b>Cover every state.</b> It covers six states with their own limits, and the federal rule elsewhere. {refused.replace(/^./, (c) => c.toUpperCase())} states are refused for now.</li>
         </ul>
       </section>
 
